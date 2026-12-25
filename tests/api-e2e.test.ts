@@ -35,10 +35,10 @@ function createVerifiedSarvamTransport(): typeof fetch {
     if (url.endsWith('/v2/systemone')) {
       return new Response(
         JSON.stringify({
-          probabilities: {
-            SAFE_GENUINE_BILL: 0.03,
-            SUSPICIOUS_OVERCHARGE: 0.05,
-            HIGH_RISK_SCAM: 0.92,
+          model: 'sarvam-prism',
+          answers: {
+            is_scam: { type: 'noul', noul: 0.92 },
+            is_overcharge: { type: 'noul', noul: 0.05 },
           },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }

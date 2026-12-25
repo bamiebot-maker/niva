@@ -60,7 +60,7 @@ export function getDb(customPath?: string): DatabaseSync {
       relationship TEXT NOT NULL,
       phone TEXT NOT NULL DEFAULT '',
       preferred_language TEXT NOT NULL DEFAULT 'hi-IN',
-      voice_speaker TEXT NOT NULL DEFAULT 'anushka',
+      voice_speaker TEXT NOT NULL DEFAULT 'ritu',
       call_cadence_days INTEGER NOT NULL DEFAULT 3,
       last_called_at TEXT,
       created_at TEXT NOT NULL

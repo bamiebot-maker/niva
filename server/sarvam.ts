@@ -69,7 +69,7 @@ export function createSarvamClient(cfg: SarvamClientConfig = {}) {
   const baseUrl = (cfg.baseUrl ?? process.env.SARVAM_API_BASE_URL ?? 'https://api.sarvam.ai').replace(/\/+$/, '');
   const sttModel = cfg.sttModel ?? process.env.SARVAM_STT_MODEL ?? 'saaras:v3';
   const translateModel = cfg.translateModel ?? process.env.SARVAM_TRANSLATE_MODEL ?? 'mayura:v1';
-  const ttsModel = cfg.ttsModel ?? process.env.SARVAM_TTS_MODEL ?? 'bulbul:v2';
+  const ttsModel = cfg.ttsModel ?? process.env.SARVAM_TTS_MODEL ?? 'bulbul:v3';
   const llmModel = cfg.llmModel ?? process.env.SARVAM_LLM_MODEL ?? 'sarvam-105b';
   const prismModel = cfg.prismModel ?? process.env.SARVAM_PRISM_MODEL ?? 'sarvam-prism';
   const doFetch = cfg.fetchImpl ?? fetch;
@@ -290,21 +290,47 @@ export function createSarvamClient(cfg: SarvamClientConfig = {}) {
         },
         body: JSON.stringify({
           model: prismModel,
-          task: 'classify',
-          input: extractedText.slice(0, 3000),
-          choices: ['SAFE_GENUINE_BILL', 'SUSPICIOUS_OVERCHARGE', 'HIGH_RISK_SCAM'],
+          state: extractedText.slice(0, 3000),
+          questions: {
+            is_scam: {
+              type: 'noul',
+              instructions:
+                'Is this bill, SMS, or message a scam, phishing link, fake KYC warning, or fraud attempt?',
+            },
+            is_overcharge: {
+              type: 'noul',
+              instructions:
+                'Does this bill or invoice contain suspicious overcharges, inflated fees, or unexpected hidden charges?',
+            },
+          },
         }),
       });
 
       if (res.ok) {
-        const data = (await res.json().catch(() => ({}))) as {
-          probabilities?: Record<string, number>;
-          scores?: Record<string, number>;
+        const data = (await res.json().catch(() => ({}))) as Record<string, any>;
+        const extractYesProb = (q: any): number | null => {
+          if (!q) return null;
+          if (typeof q.noul === 'number') return q.noul;
+          if (typeof q.probability === 'number') {
+            return q.answer === true || q.answer === 'yes' || q.prediction === 'yes'
+              ? q.probability
+              : 1 - q.probability;
+          }
+          const probs = q.probabilities || q.scores;
+          if (probs && typeof probs === 'object') {
+            if (typeof probs.yes === 'number') return probs.yes;
+            if (typeof probs.true === 'number') return probs.true;
+            if (typeof probs.Yes === 'number') return probs.Yes;
+          }
+          return null;
         };
-        const probs = data.probabilities || data.scores;
-        if (probs) {
-          const scamProb = clamp01(Number(probs.HIGH_RISK_SCAM ?? 0));
-          const overProb = clamp01(Number(probs.SUSPICIOUS_OVERCHARGE ?? 0));
+
+        const answers = data.answers || data.results || data.decisions || data;
+        const scamRaw = extractYesProb(answers?.is_scam);
+        const overRaw = extractYesProb(answers?.is_overcharge);
+        if (scamRaw !== null || overRaw !== null) {
+          const scamProb = clamp01(scamRaw ?? 0);
+          const overProb = clamp01(overRaw ?? 0);
           return {
             scamProbability: scamProb,
             overchargeProbability: overProb,

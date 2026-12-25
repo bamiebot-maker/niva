@@ -35,7 +35,7 @@ describe('Indian Language Registry', () => {
     expect(isSupportedLanguage('hi-IN')).toBe(true);
     expect(isSupportedLanguage('ta-IN')).toBe(true);
     expect(isSupportedLanguage('xx-ZZ')).toBe(false);
-    expect(getLanguageMeta('ta-IN').defaultSpeaker).toBe('manisha');
+    expect(getLanguageMeta('ta-IN').defaultSpeaker).toBe('kavitha');
   });
 });
 
