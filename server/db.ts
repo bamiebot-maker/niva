@@ -6,7 +6,11 @@ let dbInstance: DatabaseSync | null = null;
 let currentPath: string | null = null;
 
 export function getDb(customPath?: string): DatabaseSync {
-  const targetPath = customPath || process.env.NIVA_DB_PATH || path.join(process.cwd(), 'data', 'niva.sqlite');
+  const defaultPath =
+    process.env.VERCEL === '1'
+      ? path.join('/tmp', 'niva.sqlite')
+      : path.join(process.cwd(), 'data', 'niva.sqlite');
+  const targetPath = customPath || process.env.NIVA_DB_PATH || defaultPath;
 
   if (dbInstance && currentPath === targetPath) {
     return dbInstance;
