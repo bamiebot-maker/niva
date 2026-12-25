@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Urbanist', 'Inter', system-ui, sans-serif;
+  }
+  body {
+    background-color: #faf7f2;
+    color: #111018;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  html.dark body {
+    background-color: #09080d;
+    color: #f8fafc;
+  }
+}
+
+.font-syne {
+  font-family: 'Syne', system-ui, sans-serif;
+}
+
+.niva-gradient {
+  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+}
+
+.niva-teal-gradient {
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+}
+
+.niva-card {
+  background: #ffffff;
+  border: 1px solid #ede7dd;
+  box-shadow: 0 2px 16px rgba(17, 16, 24, 0.04);
+}
+
+html.dark .niva-card {
+  background: #13111c;
+  border-color: #262235;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}
