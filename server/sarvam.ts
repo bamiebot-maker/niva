@@ -1,4 +1,4 @@
-import { getLanguageMeta } from './languages';
+import { getLanguageMeta } from './languages.js';
 
 export class SarvamConfigError extends Error {
   status = 503;

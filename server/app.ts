@@ -4,15 +4,15 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 import multer from 'multer';
 import { z } from 'zod';
-import { getDb } from './db';
-import { generateSessionToken, hashPassword, hashToken, verifyPassword } from './crypto';
-import { getLanguageMeta, isSupportedLanguage, SUPPORTED_LANGUAGES } from './languages';
+import { getDb } from './db.js';
+import { generateSessionToken, hashPassword, hashToken, verifyPassword } from './crypto.js';
+import { getLanguageMeta, isSupportedLanguage, SUPPORTED_LANGUAGES } from './languages.js';
 import {
   createSarvamClient,
   SarvamConfigError,
   SarvamUpstreamError,
   type SarvamClient,
-} from './sarvam';
+} from './sarvam.js';
 
 export interface AuthUser {
   id: number;

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createApp } from './app';
+import { createApp } from './app.js';
 
 // Load .env.local if present (without external dotenv dependency)
 const envPath = path.join(process.cwd(), '.env.local');
