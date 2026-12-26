@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Download,
   FileUp,
+  HelpCircle,
   LogOut,
   Mic,
   MicOff,
@@ -35,6 +36,7 @@ import {
 } from './lib/api';
 import { NivaLogo } from './components/NivaLogo';
 import { LandingPage } from './components/LandingPage';
+import { FirstTimeIntro, GuidedTourModal } from './components/OnboardingFlow';
 
 type ViewMode = 'landing' | 'app';
 type TabId = 'family' | 'voice' | 'shield' | 'memories';
@@ -161,6 +163,50 @@ export default function App() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(() => isStandaloneMobileApp());
   const [showIosInstallHelp, setShowIosInstallHelp] = useState(false);
+
+  // First-time App Intro & Post-Login Guided Tour state
+  const [showIntro, setShowIntro] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('niva_intro_seen_v1') !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const [showTour, setShowTour] = useState(false);
+
+  const completeIntro = () => {
+    haptic(12);
+    setShowIntro(false);
+    try {
+      localStorage.setItem('niva_intro_seen_v1', '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  const maybeStartTourForUser = useCallback((u: UserProfile) => {
+    try {
+      const doneKey = `niva_tour_done_v1_${u.id}`;
+      if (localStorage.getItem(doneKey) !== '1') {
+        setTab('family');
+        setShowTour(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const finishTour = () => {
+    haptic(12);
+    setShowTour(false);
+    if (user) {
+      try {
+        localStorage.setItem(`niva_tour_done_v1_${user.id}`, '1');
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -336,6 +382,7 @@ export default function App() {
         if (!active) return;
         setUser(me.user);
         await loadWorkspace();
+        maybeStartTourForUser(me.user);
       } catch {
         // Not signed in
       } finally {
@@ -345,7 +392,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [loadWorkspace]);
+  }, [loadWorkspace, maybeStartTourForUser]);
 
   useEffect(() => {
     if (!user || !selectedMemberId) {
@@ -378,6 +425,7 @@ export default function App() {
       setUser(res.user);
       setAuthPassword('');
       await loadWorkspace();
+      maybeStartTourForUser(res.user);
       showToast(`Welcome to Niva, ${res.user.fullName}!`);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -633,6 +681,8 @@ export default function App() {
         <div className="flex min-h-screen items-center justify-center text-sm font-semibold opacity-60">
           Loading your Niva Workspace…
         </div>
+      ) : !user && showIntro ? (
+        <FirstTimeIntro onComplete={completeIntro} darkMode={darkMode} />
       ) : !user ? (
         /* Quo-Style Clean Auth Gate */
         <div className="flex min-h-screen flex-col">
@@ -907,6 +957,23 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic(10);
+                    setTab('family');
+                    setShowTour(true);
+                  }}
+                  aria-label="Replay guided tour"
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition ${
+                    darkMode
+                      ? 'border-white/15 bg-white/5 text-white/85 hover:bg-white/10'
+                      : 'border-black/12 bg-[#F7F7F5] text-[#0A0A0A] hover:bg-[#ECECE8]'
+                  }`}
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Guide</span>
+                </button>
                 {!isInstalled && (
                   <button
                     type="button"
@@ -1682,6 +1749,16 @@ export default function App() {
           </nav>
         </div>
       )}
+
+      {/* Post-Login Interactive Guided Walkthrough Tour */}
+      <GuidedTourModal
+        open={Boolean(user && showTour)}
+        onSelectTab={(nextTab) => {
+          haptic(10);
+          setTab(nextTab);
+        }}
+        onFinish={finishTour}
+      />
 
       {/* iOS / Browser Install Guide Sheet */}
       {showIosInstallHelp && (
