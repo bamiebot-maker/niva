@@ -568,12 +568,50 @@ export default function App() {
 
   if (view === 'landing') {
     return (
-      <LandingPage
-        onLaunchApp={() => setView('app')}
-        sarvamConfigured={sarvamConfigured}
-        darkMode={darkMode}
-        onToggleDarkMode={() => setDarkMode((v) => !v)}
-      />
+      <>
+        <LandingPage
+          onLaunchApp={() => {
+            haptic();
+            setView('app');
+          }}
+          onInstallApp={handleInstallApp}
+          isInstalled={isInstalled}
+          sarvamConfigured={sarvamConfigured}
+          darkMode={darkMode}
+          onToggleDarkMode={() => setDarkMode((v) => !v)}
+        />
+        {showIosInstallHelp && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+            <div className="quo-card w-full max-w-sm rounded-[28px] p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="font-syne text-lg font-extrabold">Install Niva Mobile App</div>
+                <button
+                  type="button"
+                  onClick={() => setShowIosInstallHelp(false)}
+                  className="rounded-full p-1.5 opacity-60 hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs leading-relaxed opacity-75">
+                Add Niva to your phone Home Screen for full-screen voice translation, camera bill
+                scanning, and one-tap WhatsApp sharing:
+              </p>
+              <ol className="space-y-2 text-xs font-semibold">
+                <li>1. On <strong>iPhone (Safari)</strong>: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.</li>
+                <li>2. On <strong>Android (Chrome)</strong>: tap <strong>⋮ menu</strong> → <strong>Install app</strong>.</li>
+              </ol>
+              <button
+                type="button"
+                onClick={() => setShowIosInstallHelp(false)}
+                className="quo-btn-lime w-full rounded-full py-3 text-xs"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        )}
+      </>
     );
   }
 
@@ -731,19 +769,21 @@ export default function App() {
       ) : (
         /* Quo-Style Authenticated Workspace (Left Jet-Black Rail + Crisp Main Canvas) */
         <div className="flex min-h-screen">
-          {/* Desktop Left Rail */}
-          <aside className="hidden lg:flex w-[264px] shrink-0 flex-col justify-between border-r border-white/10 bg-[#0A0A0A] p-5 text-white">
-            <div className="space-y-7">
-              <div className="flex items-center justify-between">
+          {/* Desktop Left Rail (Sticky full-height Quo sidebar) */}
+          <aside className="hidden lg:flex sticky top-0 h-screen w-[272px] shrink-0 flex-col justify-between border-r border-white/10 bg-[#0A0A0A] p-5 text-white">
+            <div className="space-y-6 overflow-y-auto pr-1">
+              <div className="flex items-center justify-between px-1">
                 <button type="button" onClick={() => setView('landing')}>
                   <NivaLogo size="sm" light />
                 </button>
                 <span
-                  className={`h-2.5 w-2.5 rounded-full ${
-                    sarvamConfigured ? 'bg-[#EDFC47]' : 'bg-amber-500'
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                    sarvamConfigured ? 'bg-[#EDFC47]/15 text-[#EDFC47]' : 'bg-amber-500/20 text-amber-300'
                   }`}
-                  title={sarvamConfigured ? 'Sarvam AI Connected' : 'SARVAM_API_KEY Needed'}
-                />
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${sarvamConfigured ? 'bg-[#EDFC47]' : 'bg-amber-400'}`} />
+                  {sarvamConfigured ? 'LIVE' : 'KEY'}
+                </span>
               </div>
 
               <nav className="space-y-1.5">
@@ -760,8 +800,8 @@ export default function App() {
                       }}
                       className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
                         active
-                          ? 'bg-[#EDFC47] text-[#0A0A0A]'
-                          : 'text-white/70 hover:bg-white/[0.06] hover:text-white'
+                          ? 'bg-[#EDFC47] text-[#0A0A0A] shadow-sm'
+                          : 'text-white/70 hover:bg-white/[0.07] hover:text-white'
                       }`}
                     >
                       <span className="inline-flex items-center gap-2.5">
@@ -785,8 +825,8 @@ export default function App() {
                   <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-white/40">
                     Quick Switch Contact
                   </div>
-                  <div className="mt-2 space-y-1">
-                    {members.slice(0, 5).map((m) => (
+                  <div className="mt-2.5 space-y-1">
+                    {members.slice(0, 6).map((m) => (
                       <button
                         key={m.id}
                         type="button"
@@ -794,14 +834,19 @@ export default function App() {
                           setSelectedMemberId(m.id);
                           setTab('voice');
                         }}
-                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
                           selectedMemberId === m.id && tab === 'voice'
-                            ? 'bg-white/10 text-white font-bold'
-                            : 'text-white/60 hover:bg-white/[0.05] hover:text-white'
+                            ? 'bg-white/12 text-white font-bold'
+                            : 'text-white/65 hover:bg-white/[0.06] hover:text-white'
                         }`}
                       >
-                        <span className="truncate">{m.name}</span>
-                        <span className="font-mono text-[10px] text-[#EDFC47]">{m.preferred_language}</span>
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EDFC47]/15 text-[10px] font-extrabold text-[#EDFC47]">
+                            {m.name.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span className="truncate">{m.name}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] text-[#EDFC47]">{m.preferred_language}</span>
                       </button>
                     ))}
                   </div>
@@ -809,8 +854,17 @@ export default function App() {
               )}
             </div>
 
-            <div className="space-y-3 border-t border-white/10 pt-4">
-              <div className="flex items-center justify-between px-1">
+            <div className="space-y-2.5 border-t border-white/10 pt-4">
+              {!isInstalled && (
+                <button
+                  type="button"
+                  onClick={handleInstallApp}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#EDFC47]/35 bg-[#EDFC47]/10 py-2 text-xs font-bold text-[#EDFC47] hover:bg-[#EDFC47]/20 transition"
+                >
+                  <Download className="h-3.5 w-3.5" /> Install Mobile App
+                </button>
+              )}
+              <div className="flex items-center justify-between rounded-xl bg-white/[0.05] px-3 py-2.5">
                 <div className="min-w-0">
                   <div className="truncate text-xs font-bold text-white">{user.fullName}</div>
                   <div className="truncate text-[11px] text-white/45">{user.email}</div>
@@ -819,7 +873,7 @@ export default function App() {
                   type="button"
                   onClick={handleLogout}
                   aria-label="Sign out"
-                  className="rounded-lg p-2 text-white/55 hover:bg-white/10 hover:text-white"
+                  className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -830,19 +884,19 @@ export default function App() {
           {/* Main Right Content Area */}
           <div className="flex flex-1 flex-col min-w-0">
             <header
-              className={`sticky top-0 z-30 flex h-16 items-center justify-between border-b px-4 sm:px-8 backdrop-blur-md ${
-                darkMode ? 'border-white/10 bg-[#0A0A0A]/90' : 'border-black/8 bg-white/90'
+              className={`safe-top sticky top-0 z-30 flex h-14 sm:h-16 items-center justify-between gap-2 border-b px-4 sm:px-8 backdrop-blur-md ${
+                darkMode ? 'border-white/10 bg-[#0A0A0A]/92' : 'border-black/8 bg-white/92'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <button type="button" onClick={() => setView('landing')} className="lg:hidden">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button type="button" onClick={() => setView('landing')} className="lg:hidden shrink-0">
                   <NivaLogo size="sm" light={darkMode} />
                 </button>
-                <span className="hidden lg:inline-block font-syne text-base font-extrabold">
+                <span className="hidden lg:inline-block font-syne text-base font-extrabold truncate">
                   {navItems.find((n) => n.id === tab)?.label}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                  className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${
                     sarvamConfigured
                       ? 'bg-[#EDFC47] text-[#0A0A0A]'
                       : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
@@ -852,25 +906,24 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {!isInstalled && (
                   <button
                     type="button"
                     onClick={handleInstallApp}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#EDFC47] px-3 py-1.5 text-xs font-extrabold text-[#0A0A0A] shadow-sm"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#EDFC47] px-3 py-1.5 text-xs font-extrabold text-[#0A0A0A] shadow-sm"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Install App</span>
-                    <span className="sm:hidden">Install</span>
+                    <span>Install</span>
                   </button>
                 )}
                 {playingAudioKey && (
                   <button
                     type="button"
                     onClick={stopActiveAudio}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3 py-1.5 text-xs font-bold text-white"
+                    className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-3 py-1.5 text-xs font-bold text-white"
                   >
-                    <Square className="h-3 w-3 fill-current" /> Stop Audio
+                    <Square className="h-3 w-3 fill-current" /> Stop
                   </button>
                 )}
                 <button
@@ -894,7 +947,7 @@ export default function App() {
               </div>
             </header>
 
-            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-24 sm:px-8">
+            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 pb-28 sm:px-8 sm:py-6">
               {!sarvamConfigured && (
                 <div className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 text-xs leading-relaxed">
                   <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500 mt-0.5" />
@@ -1603,8 +1656,8 @@ export default function App() {
             </main>
           </div>
 
-          {/* Mobile Bottom Nav */}
-          <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/10 bg-[#0A0A0A] text-white lg:hidden">
+          {/* Mobile Bottom Nav (Quo-Style Active Lime Pill) */}
+          <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/12 bg-[#0A0A0A]/96 px-2 pt-1.5 pb-2 text-white backdrop-blur-xl lg:hidden">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -1615,9 +1668,10 @@ export default function App() {
                   onClick={() => {
                     haptic(10);
                     setTab(item.id);
+                    setStatusError(null);
                   }}
-                  className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-bold ${
-                    active ? 'text-[#EDFC47]' : 'text-white/55'
+                  className={`flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-[10px] font-bold transition ${
+                    active ? 'bg-[#EDFC47] text-[#0A0A0A]' : 'text-white/60 active:bg-white/10'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
