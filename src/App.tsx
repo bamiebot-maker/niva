@@ -2,15 +2,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookHeart,
+  Camera,
   Check,
   CheckCircle2,
+  Download,
   FileUp,
   LogOut,
   Mic,
   MicOff,
   Moon,
+  PhoneCall,
   Plus,
   Send,
+  Share2,
   ShieldAlert,
   Sparkles,
   Square,
@@ -18,6 +22,7 @@ import {
   Trash2,
   Users,
   Volume2,
+  X,
 } from 'lucide-react';
 import {
   api,
@@ -34,9 +39,32 @@ import { LandingPage } from './components/LandingPage';
 type ViewMode = 'landing' | 'app';
 type TabId = 'family' | 'voice' | 'shield' | 'memories';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+function isStandaloneMobileApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    Boolean(nav.standalone)
+  );
+}
+
+function haptic(ms = 12): void {
+  try {
+    if ('vibrate' in navigator) navigator.vibrate(ms);
+  } catch {
+    // ignore
+  }
+}
+
 function parseLocationRoute(): { view: ViewMode; tab: TabId } {
   const p = window.location.pathname;
-  if (!p.startsWith('/app')) return { view: 'landing', tab: 'family' };
+  const standalone = isStandaloneMobileApp();
+  if (!p.startsWith('/app') && !standalone) return { view: 'landing', tab: 'family' };
   if (p.startsWith('/app/voice')) return { view: 'app', tab: 'voice' };
   if (p.startsWith('/app/shield')) return { view: 'app', tab: 'shield' };
   if (p.startsWith('/app/memories')) return { view: 'app', tab: 'memories' };
@@ -125,8 +153,92 @@ export default function App() {
   const [billTitle, setBillTitle] = useState('');
   const [billText, setBillText] = useState('');
   const [billFile, setBillFile] = useState<File | null>(null);
+  const [billPreviewUrl, setBillPreviewUrl] = useState<string | null>(null);
   const [billLang, setBillLang] = useState('hi-IN');
   const [billMemberId, setBillMemberId] = useState<string>('');
+
+  // PWA Install Prompt state
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(() => isStandaloneMobileApp());
+  const [showIosInstallHelp, setShowIosInstallHelp] = useState(false);
+
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+      showToast('Niva installed on your home screen!');
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!billFile) {
+      setBillPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(billFile);
+    setBillPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [billFile]);
+
+  const handleInstallApp = async () => {
+    haptic(15);
+    if (installPrompt) {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === 'accepted') setInstallPrompt(null);
+      return;
+    }
+    setShowIosInstallHelp(true);
+  };
+
+  const handleShareToFamily = async (params: {
+    key: string;
+    title: string;
+    text: string;
+    inlineBase64?: string;
+    fetcher?: () => Promise<{ audio_base64: string }>;
+  }) => {
+    haptic(12);
+    setStatusError(null);
+    try {
+      let b64 = params.inlineBase64 || audioCache[params.key];
+      if (!b64 && params.fetcher) {
+        const res = await params.fetcher();
+        b64 = res.audio_base64;
+        setAudioCache((prev) => ({ ...prev, [params.key]: b64 }));
+      }
+      const files: File[] = [];
+      if (b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        files.push(new File([bytes], 'niva-voice-message.wav', { type: 'audio/wav' }));
+      }
+      if (navigator.share) {
+        const payload: ShareData = { title: params.title, text: params.text };
+        if (files.length && navigator.canShare?.({ files })) {
+          payload.files = files;
+        }
+        await navigator.share(payload);
+        showToast('Shared with your family!');
+        return;
+      }
+      window.open(`https://wa.me/?text=${encodeURIComponent(params.text)}`, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      window.open(`https://wa.me/?text=${encodeURIComponent(params.text)}`, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   // Memory Vault state
   const [memTitle, setMemTitle] = useState('');
@@ -741,6 +853,17 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2">
+                {!isInstalled && (
+                  <button
+                    type="button"
+                    onClick={handleInstallApp}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#EDFC47] px-3 py-1.5 text-xs font-extrabold text-[#0A0A0A] shadow-sm"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Install App</span>
+                    <span className="sm:hidden">Install</span>
+                  </button>
+                )}
                 {playingAudioKey && (
                   <button
                     type="button"
@@ -901,16 +1024,28 @@ export default function App() {
                                 ? `Last bridged: ${new Date(m.last_called_at).toLocaleDateString()}`
                                 : `Goal: call every ${m.call_cadence_days} day(s)`}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedMemberId(m.id);
-                                setTab('voice');
-                              }}
-                              className="w-full rounded-full bg-[#0A0A0A] dark:bg-white py-2.5 text-xs font-bold text-white dark:text-[#0A0A0A] hover:opacity-90 transition"
-                            >
-                              Open Voice Bridge →
-                            </button>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  haptic();
+                                  setSelectedMemberId(m.id);
+                                  setTab('voice');
+                                }}
+                                className="flex-1 rounded-full bg-[#0A0A0A] dark:bg-white py-2.5 text-xs font-bold text-white dark:text-[#0A0A0A] hover:opacity-90 transition"
+                              >
+                                Voice Bridge →
+                              </button>
+                              {m.phone && (
+                                <a
+                                  href={`tel:${m.phone.replace(/\s+/g, '')}`}
+                                  onClick={() => haptic(15)}
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#EDFC47] px-4 py-2.5 text-xs font-extrabold text-[#0A0A0A]"
+                                >
+                                  <PhoneCall className="h-3.5 w-3.5" /> Call
+                                </a>
+                              )}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1045,29 +1180,46 @@ export default function App() {
                                 <p className="text-xs opacity-70">{msg.original_text}</p>
                                 <p className="text-base font-bold">{msg.translated_text}</p>
                                 {hasAudio && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleToggleAudio(audioKey, msg.audio_base64, () =>
-                                        api.getVoiceAudio(msg.id)
-                                      )
-                                    }
-                                    className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                                      isPlaying
-                                        ? 'bg-rose-600 text-white'
-                                        : 'bg-[#EDFC47] text-[#0A0A0A]'
-                                    }`}
-                                  >
-                                    {isPlaying ? (
-                                      <>
-                                        <Square className="h-3 w-3 fill-current" /> Stop Audio
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Volume2 className="h-3.5 w-3.5" /> Play Bulbul v3 Audio
-                                      </>
-                                    )}
-                                  </button>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleToggleAudio(audioKey, msg.audio_base64, () =>
+                                          api.getVoiceAudio(msg.id)
+                                        )
+                                      }
+                                      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                                        isPlaying
+                                          ? 'bg-rose-600 text-white'
+                                          : 'bg-[#EDFC47] text-[#0A0A0A]'
+                                      }`}
+                                    >
+                                      {isPlaying ? (
+                                        <>
+                                          <Square className="h-3 w-3 fill-current" /> Stop Audio
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Volume2 className="h-3.5 w-3.5" /> Play Bulbul v3 Audio
+                                        </>
+                                      )}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleShareToFamily({
+                                          key: audioKey,
+                                          title: `Niva Voice Note (${msg.target_language})`,
+                                          text: `${msg.translated_text}\n\n(Original: ${msg.original_text})`,
+                                          inlineBase64: msg.audio_base64,
+                                          fetcher: () => api.getVoiceAudio(msg.id),
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1.5 rounded-full border border-black/15 dark:border-white/15 px-3.5 py-1.5 text-xs font-bold hover:bg-black/5 dark:hover:bg-white/10 transition"
+                                    >
+                                      <Share2 className="h-3.5 w-3.5" /> Share to WhatsApp
+                                    </button>
+                                  </div>
                                 )}
                               </div>
                             );
@@ -1139,18 +1291,54 @@ export default function App() {
 
                     <div>
                       <label className="block text-xs font-bold opacity-80">
-                        Upload Bill / Prescription Photo (JPEG, PNG, WebP)
+                        Bill / Prescription Photo (Camera or Gallery)
                       </label>
-                      <label className="mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-black/25 dark:border-white/25 py-3.5 text-xs font-bold hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
-                        <FileUp className="h-4 w-4" />
-                        {billFile ? billFile.name : 'Choose bill image'}
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          onChange={(e) => setBillFile(e.target.files?.[0] || null)}
-                          className="hidden"
-                        />
-                      </label>
+                      <div className="mt-1.5 grid grid-cols-2 gap-2">
+                        <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0A0A0A] dark:bg-white py-3 text-xs font-bold text-white dark:text-[#0A0A0A] hover:opacity-90">
+                          <Camera className="h-4 w-4" />
+                          Snap Photo
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            capture="environment"
+                            onChange={(e) => setBillFile(e.target.files?.[0] || null)}
+                            className="hidden"
+                          />
+                        </label>
+                        <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-black/25 dark:border-white/25 py-3 text-xs font-bold hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+                          <FileUp className="h-4 w-4" />
+                          Gallery
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={(e) => setBillFile(e.target.files?.[0] || null)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                      {billFile && billPreviewUrl && (
+                        <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-black/10 dark:border-white/10 p-2">
+                          <img
+                            src={billPreviewUrl}
+                            alt="Selected bill preview"
+                            className="h-12 w-12 rounded-lg object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-bold">{billFile.name}</div>
+                            <div className="text-[11px] opacity-60">
+                              {(billFile.size / 1024).toFixed(0)} KB · Ready to scan
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setBillFile(null)}
+                            className="rounded-lg p-1.5 opacity-60 hover:opacity-100"
+                            aria-label="Remove image"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div>
@@ -1236,29 +1424,46 @@ export default function App() {
                             </div>
 
                             {hasAudio && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleToggleAudio(audioKey, a.audio_base64, () =>
-                                    api.getBillAudio(a.id)
-                                  )
-                                }
-                                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                                  isPlaying
-                                    ? 'bg-rose-600 text-white'
-                                    : 'bg-[#EDFC47] text-[#0A0A0A]'
-                                }`}
-                              >
-                                {isPlaying ? (
-                                  <>
-                                    <Square className="h-3 w-3 fill-current" /> Stop Audio Warning
-                                  </>
-                                ) : (
-                                  <>
-                                    <Volume2 className="h-3.5 w-3.5" /> Play Audio Warning for Parents
-                                  </>
-                                )}
-                              </button>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleToggleAudio(audioKey, a.audio_base64, () =>
+                                      api.getBillAudio(a.id)
+                                    )
+                                  }
+                                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                                    isPlaying
+                                      ? 'bg-rose-600 text-white'
+                                      : 'bg-[#EDFC47] text-[#0A0A0A]'
+                                  }`}
+                                >
+                                  {isPlaying ? (
+                                    <>
+                                      <Square className="h-3 w-3 fill-current" /> Stop Audio Warning
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Volume2 className="h-3.5 w-3.5" /> Play Audio Warning
+                                    </>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleShareToFamily({
+                                      key: audioKey,
+                                      title: `Niva Scam Shield: ${a.title}`,
+                                      text: `[${a.verdict}] ${a.explanation_native}\n\n${a.explanation_en}`,
+                                      inlineBase64: a.audio_base64,
+                                      fetcher: () => api.getBillAudio(a.id),
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-black/15 dark:border-white/15 px-3.5 py-1.5 text-xs font-bold hover:bg-black/5 dark:hover:bg-white/10 transition"
+                                >
+                                  <Share2 className="h-3.5 w-3.5" /> Send Warning to Parents
+                                </button>
+                              </div>
                             )}
                           </div>
                         );
@@ -1399,7 +1604,7 @@ export default function App() {
           </div>
 
           {/* Mobile Bottom Nav */}
-          <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/10 bg-[#0A0A0A] text-white lg:hidden">
+          <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/10 bg-[#0A0A0A] text-white lg:hidden">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -1407,7 +1612,10 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setTab(item.id)}
+                  onClick={() => {
+                    haptic(10);
+                    setTab(item.id);
+                  }}
                   className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-bold ${
                     active ? 'text-[#EDFC47]' : 'text-white/55'
                   }`}
@@ -1418,6 +1626,39 @@ export default function App() {
               );
             })}
           </nav>
+        </div>
+      )}
+
+      {/* iOS / Browser Install Guide Sheet */}
+      {showIosInstallHelp && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="quo-card w-full max-w-sm rounded-[28px] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="font-syne text-lg font-extrabold">Install Niva Mobile App</div>
+              <button
+                type="button"
+                onClick={() => setShowIosInstallHelp(false)}
+                className="rounded-full p-1.5 opacity-60 hover:opacity-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed opacity-75">
+              Install Niva directly onto your Home Screen for full-screen native voice calls, camera
+              bill scanning, and one-tap WhatsApp sharing:
+            </p>
+            <ol className="space-y-2 text-xs font-semibold">
+              <li>1. On <strong>iPhone (Safari)</strong>: tap the <strong>Share</strong> button, then tap <strong>Add to Home Screen</strong>.</li>
+              <li>2. On <strong>Android (Chrome)</strong>: tap the <strong>⋮ menu</strong>, then tap <strong>Install app</strong>.</li>
+            </ol>
+            <button
+              type="button"
+              onClick={() => setShowIosInstallHelp(false)}
+              className="quo-btn-lime w-full rounded-full py-3 text-xs"
+            >
+              Got it
+            </button>
+          </div>
         </div>
       )}
 

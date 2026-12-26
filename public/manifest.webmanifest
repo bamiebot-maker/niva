@@ -1,0 +1,41 @@
+{
+  "id": "/app",
+  "name": "Niva — Family Voice & Scam Shield",
+  "short_name": "Niva",
+  "description": "Cross-language family call companion & 44ms bill/scam shield powered by Sarvam AI.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0A0A",
+  "theme_color": "#0A0A0A",
+  "categories": ["communication", "utilities", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Voice Bridge",
+      "short_name": "Voice",
+      "url": "/app/voice",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "44ms Scam Shield",
+      "short_name": "Shield",
+      "url": "/app/shield",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
