@@ -935,7 +935,7 @@ export default function App() {
           <div className="flex flex-1 flex-col min-w-0">
             <header
               className={`safe-top sticky top-0 z-30 flex h-14 sm:h-16 items-center justify-between gap-2 border-b px-4 sm:px-8 backdrop-blur-md ${
-                darkMode ? 'border-white/10 bg-[#0A0A0A]/92' : 'border-black/8 bg-white/92'
+                darkMode ? 'border-white/10 bg-[#0A0A0A]/95' : 'border-black/10 bg-white/95'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1723,8 +1723,8 @@ export default function App() {
             </main>
           </div>
 
-          {/* Mobile Bottom Nav (Quo-Style Active Lime Pill) */}
-          <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/12 bg-[#0A0A0A]/96 px-2 pt-1.5 pb-2 text-white backdrop-blur-xl lg:hidden">
+          {/* Mobile Bottom Nav (Solid Jet-Black Bar + Active Lime Pill) */}
+          <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 gap-1 border-t border-white/15 bg-[#0A0A0A] px-2 pt-2 pb-2 text-white shadow-[0_-8px_24px_rgba(0,0,0,0.22)] lg:hidden">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -1737,8 +1737,8 @@ export default function App() {
                     setTab(item.id);
                     setStatusError(null);
                   }}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-[10px] font-bold transition ${
-                    active ? 'bg-[#EDFC47] text-[#0A0A0A]' : 'text-white/60 active:bg-white/10'
+                  className={`flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-[11px] font-bold transition ${
+                    active ? 'bg-[#EDFC47] text-[#0A0A0A]' : 'text-white/75 active:bg-white/10'
                   }`}
                 >
                   <Icon className="h-4 w-4" />

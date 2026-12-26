@@ -53,7 +53,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Quo-Style Floating Top Navbar */}
       <header
         className={`safe-top fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl ${
-          darkMode ? 'border-white/10 bg-[#0A0A0A]/88' : 'border-black/8 bg-white/92'
+          darkMode ? 'border-white/10 bg-[#0A0A0A]/90' : 'border-black/10 bg-white/95'
         }`}
       >
         <div className="mx-auto flex h-16 sm:h-[72px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">

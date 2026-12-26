@@ -50,83 +50,109 @@ export const FirstTimeIntro: React.FC<{
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col justify-between px-5 py-8 sm:items-center sm:justify-center ${
-        darkMode ? 'bg-[#0A0A0A] text-white' : 'bg-[#F7F7F5] text-[#0A0A0A]'
+      className={`safe-top safe-bottom fixed inset-0 z-50 flex min-h-[100dvh] w-full flex-col justify-between overflow-y-auto px-6 py-6 sm:px-10 sm:py-10 ${
+        darkMode ? 'bg-[#0A0A0A] text-white' : 'bg-white text-[#0A0A0A]'
       }`}
     >
-      <div className="mx-auto flex w-full max-w-md items-center justify-between">
-        <NivaLogo size="sm" light={darkMode} />
+      {/* Top Bar */}
+      <div className="mx-auto flex w-full max-w-2xl items-center justify-between">
+        <NivaLogo size="md" light={darkMode} />
         <button
           type="button"
           onClick={onComplete}
-          className="rounded-full px-3 py-1.5 text-xs font-bold opacity-60 hover:opacity-100"
+          className={`rounded-full border px-4 py-1.5 text-xs font-bold transition ${
+            darkMode
+              ? 'border-white/15 bg-white/5 text-white/75 hover:text-white'
+              : 'border-black/15 bg-[#F7F7F5] text-[#0A0A0A] hover:bg-[#ECECE8]'
+          }`}
         >
           Skip intro
         </button>
       </div>
 
-      <div className="mx-auto my-auto w-full max-w-md py-6">
-        <div className="quo-card rounded-[28px] p-6 sm:p-8 space-y-5">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex h-13 w-13 items-center justify-center rounded-2xl bg-[#EDFC47] p-3 text-[#0A0A0A] shadow-sm">
-              <Icon className="h-6 w-6" />
-            </span>
-            <span className="rounded-full bg-black/5 dark:bg-white/10 px-3 py-1 font-mono text-[10px] font-extrabold tracking-wider">
-              {slide.badge}
-            </span>
-          </div>
+      {/* Full-Page Center Hero Content */}
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center py-10 space-y-7">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-[#EDFC47] text-[#0A0A0A] shadow-lg">
+            <Icon className="h-8 w-8" />
+          </span>
+          <span
+            className={`rounded-full px-3.5 py-1.5 font-mono text-[11px] font-extrabold tracking-wider ${
+              darkMode ? 'bg-white/10 text-[#EDFC47]' : 'bg-[#0A0A0A] text-[#EDFC47]'
+            }`}
+          >
+            {slide.badge}
+          </span>
+        </div>
 
-          <div className="space-y-2.5">
-            <h2 className="font-syne text-2xl sm:text-3xl font-extrabold leading-tight">
-              {slide.title}
-            </h2>
-            <p className="text-sm leading-relaxed opacity-75">{slide.body}</p>
-          </div>
+        <div className="space-y-4">
+          <h1 className="font-syne text-4xl sm:text-6xl font-extrabold leading-[1.06] tracking-[-0.04em]">
+            {slide.title}
+          </h1>
+          <p className="max-w-xl text-base sm:text-lg leading-relaxed opacity-75">
+            {slide.body}
+          </p>
+        </div>
 
-          <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] px-4 py-3 font-mono text-[11px] font-semibold opacity-80">
-            {slide.highlight}
-          </div>
+        <div
+          className={`rounded-2xl border px-5 py-4 font-mono text-xs sm:text-sm font-semibold leading-relaxed ${
+            darkMode
+              ? 'border-white/15 bg-white/[0.05] text-white/85'
+              : 'border-black/10 bg-[#F7F7F5] text-[#0A0A0A]'
+          }`}
+        >
+          {slide.highlight}
+        </div>
+      </div>
 
-          {/* Progress Dots */}
-          <div className="flex items-center justify-center gap-2 pt-1">
+      {/* Bottom Full-Width Controls */}
+      <div className="mx-auto w-full max-w-2xl space-y-5 pt-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
             {INTRO_SLIDES.map((_, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => setStep(idx)}
                 aria-label={`Slide ${idx + 1}`}
-                className={`h-2 rounded-full transition-all ${
-                  idx === step ? 'w-8 bg-[#EDFC47]' : 'w-2 bg-black/20 dark:bg-white/25'
+                className={`h-2.5 rounded-full transition-all ${
+                  idx === step
+                    ? 'w-10 bg-[#EDFC47]'
+                    : darkMode
+                    ? 'w-2.5 bg-white/25'
+                    : 'w-2.5 bg-black/20'
                 }`}
               />
             ))}
           </div>
+          <span className="font-mono text-xs font-bold opacity-55">
+            {step + 1} / {INTRO_SLIDES.length}
+          </span>
+        </div>
 
-          {/* Navigation Buttons */}
-          <div className="flex items-center gap-2.5 pt-2">
-            {step > 0 && (
-              <button
-                type="button"
-                onClick={() => setStep((s) => s - 1)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-black/15 dark:border-white/15 px-4 py-3.5 text-xs font-bold"
-              >
-                <ArrowLeft className="h-4 w-4" /> Back
-              </button>
-            )}
+        <div className="flex items-center gap-3">
+          {step > 0 && (
             <button
               type="button"
-              onClick={() => (isLast ? onComplete() : setStep((s) => s + 1))}
-              className="quo-btn-lime inline-flex flex-1 items-center justify-center gap-2 rounded-full py-3.5 text-sm shadow-md"
+              onClick={() => setStep((s) => s - 1)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-5 py-4 text-sm font-bold ${
+                darkMode
+                  ? 'border-white/20 bg-white/5 text-white'
+                  : 'border-black/15 bg-[#F7F7F5] text-[#0A0A0A]'
+              }`}
             >
-              {isLast ? 'Continue to Account' : 'Next'}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" /> Back
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={() => (isLast ? onComplete() : setStep((s) => s + 1))}
+            className="quo-btn-lime inline-flex flex-1 items-center justify-center gap-2 rounded-full py-4 text-base shadow-lg"
+          >
+            {isLast ? 'Get Started' : 'Next'}
+            <ArrowRight className="h-5 w-5" />
+          </button>
         </div>
-      </div>
-
-      <div className="mx-auto w-full max-w-md text-center font-mono text-[11px] opacity-45">
-        {step + 1} / {INTRO_SLIDES.length} · Powered by Sarvam AI
       </div>
     </div>
   );
