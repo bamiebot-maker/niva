@@ -34,7 +34,8 @@ export interface VoiceMessage {
   target_language: string;
   original_text: string;
   translated_text: string;
-  audio_base64: string;
+  audio_base64?: string;
+  has_audio?: boolean;
   sarvam_models_json: string;
   latency_ms: number;
   created_at: string;
@@ -44,7 +45,7 @@ export interface BillAudit {
   id: number;
   family_member_id: number | null;
   title: string;
-  input_type: 'text' | 'image' | 'pdf';
+  input_type: 'text' | 'image';
   extracted_text: string;
   scam_probability: number;
   overcharge_probability: number;
@@ -53,7 +54,8 @@ export interface BillAudit {
   explanation_en: string;
   explanation_native: string;
   native_language: string;
-  audio_base64: string;
+  audio_base64?: string;
+  has_audio?: boolean;
   created_at: string;
 }
 
@@ -69,31 +71,8 @@ export interface FamilyMemory {
   created_at: string;
 }
 
-const TOKEN_KEY = 'niva_auth_token_v1';
-
-export function getToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setToken(token: string | null): void {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // ignore
-  }
-}
-
 async function req<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const token = getToken();
   const headers = new Headers(init.headers || {});
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
   if (!(init.body instanceof FormData) && init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
@@ -114,7 +93,7 @@ async function req<T>(url: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   health: () =>
-    req<{ ok: boolean; sarvamConfigured: boolean; languages: LanguageOption[] }>('/api/health'),
+    req<{ ok: boolean; db?: string; sarvamConfigured: boolean; languages: LanguageOption[] }>('/api/health'),
 
   signup: (payload: {
     email: string;
@@ -145,10 +124,16 @@ export const api = {
   listVoiceMessages: (memberId: number) =>
     req<{ member: FamilyMember; messages: VoiceMessage[] }>(`/api/voice-bridge/${memberId}`),
 
+  getVoiceAudio: (id: number) =>
+    req<{ audio_base64: string }>(`/api/voice-bridge/audio/${id}`),
+
   sendVoiceBridge: (memberId: number, form: FormData) =>
     req<{ message: VoiceMessage }>(`/api/voice-bridge/${memberId}`, { method: 'POST', body: form }),
 
   listBillAudits: () => req<{ audits: BillAudit[] }>('/api/bill-shield'),
+
+  getBillAudio: (id: number) =>
+    req<{ audio_base64: string }>(`/api/bill-shield/audio/${id}`),
 
   runBillShield: (form: FormData) =>
     req<{ audit: BillAudit; modelsUsed: string[] }>('/api/bill-shield', { method: 'POST', body: form }),

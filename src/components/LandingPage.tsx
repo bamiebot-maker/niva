@@ -1,12 +1,14 @@
 import React from 'react';
 import {
+  ArrowRight,
   ArrowUpRight,
   BookHeart,
-  FileSearch,
+  CheckCircle2,
   Globe2,
-  HeartHandshake,
+  Lock,
   Mic,
   Moon,
+  PhoneCall,
   ShieldAlert,
   Sparkles,
   Sun,
@@ -21,13 +23,13 @@ interface LandingPageProps {
   onToggleDarkMode: () => void;
 }
 
-const SARVAM_STACK = [
-  { name: 'Saaras v3', role: 'Code-Mixed Indian ASR' },
-  { name: 'Mayura v1', role: 'Warm Native Translation' },
-  { name: 'Bulbul v2', role: 'Natural Indian Voice TTS' },
-  { name: 'Sarvam Prism', role: '44ms Scam Probability API' },
-  { name: 'Document AI', role: 'Bill & Prescription Vision' },
-  { name: 'Sarvam 105B', role: 'Family Memory Reasoning' },
+const SARVAM_ENGINES = [
+  { name: 'Saaras v3', role: 'Code-mixed Indian speech recognition', tag: 'ASR' },
+  { name: 'Mayura v1', role: 'Warm, modern-colloquial translation', tag: 'TRANSLATE' },
+  { name: 'Bulbul v3', role: 'Expressive native Indian voice synthesis', tag: 'TTS' },
+  { name: 'Sarvam Prism', role: '44ms calibrated scam & overcharge scoring', tag: '44MS' },
+  { name: 'Document Vision', role: 'Bill & prescription image extraction', tag: 'VISION' },
+  { name: 'Sarvam 105B', role: 'Plain-language audits & memory summaries', tag: 'LLM' },
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({
@@ -38,17 +40,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   return (
     <div
-      className={`min-h-screen overflow-x-clip transition-colors duration-300 ${
-        darkMode ? 'bg-[#09080D] text-white' : 'bg-[#FAF7F2] text-[#111018]'
+      className={`min-h-screen overflow-x-clip transition-colors duration-200 ${
+        darkMode ? 'bg-[#0A0A0A] text-white' : 'bg-white text-[#0A0A0A]'
       }`}
     >
-      {/* Floating Editorial Header */}
+      {/* Quo-Style Floating Top Navbar */}
       <header
-        className={`fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl transition-colors ${
-          darkMode ? 'border-white/10 bg-[#09080D]/80' : 'border-[#EAE2D6] bg-white/85'
+        className={`fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl ${
+          darkMode ? 'border-white/10 bg-[#0A0A0A]/85' : 'border-black/8 bg-white/90'
         }`}
       >
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-[74px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -58,18 +60,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </button>
 
           <nav
-            className={`hidden md:flex items-center gap-8 text-[15px] font-medium ${
-              darkMode ? 'text-white/75' : 'text-[#57534E]'
+            className={`hidden md:flex items-center gap-8 text-sm font-semibold ${
+              darkMode ? 'text-white/70' : 'text-[#525252]'
             }`}
           >
-            <a href="#pillars" className={darkMode ? 'hover:text-white' : 'hover:text-[#111018]'}>
+            <a href="#workspace" className={darkMode ? 'hover:text-white' : 'hover:text-[#0A0A0A]'}>
+              Product
+            </a>
+            <a href="#pillars" className={darkMode ? 'hover:text-white' : 'hover:text-[#0A0A0A]'}>
               Features
             </a>
-            <a href="#stack" className={darkMode ? 'hover:text-white' : 'hover:text-[#111018]'}>
-              Sarvam Stack
-            </a>
-            <a href="#how" className={darkMode ? 'hover:text-white' : 'hover:text-[#111018]'}>
-              How It Works
+            <a href="#stack" className={darkMode ? 'hover:text-white' : 'hover:text-[#0A0A0A]'}>
+              Sarvam AI Stack
             </a>
           </nav>
 
@@ -80,53 +82,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition ${
                 darkMode
-                  ? 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10'
-                  : 'border-[#E7DDD0] bg-[#FFF7ED] text-[#C2410C] hover:bg-[#FFEDD5]'
+                  ? 'border-white/15 bg-white/5 text-white hover:bg-white/10'
+                  : 'border-black/12 bg-[#F7F7F5] text-[#0A0A0A] hover:bg-[#ECECE8]'
               }`}
             >
-              {darkMode ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
+              {darkMode ? <Sun className="h-4 w-4 text-[#EDFC47]" /> : <Moon className="h-4 w-4" />}
             </button>
             <button
               type="button"
               onClick={onLaunchApp}
-              className={`group inline-flex items-center gap-3 rounded-full py-1.5 pl-5 pr-1.5 text-sm font-semibold shadow-lg transition hover:scale-[1.02] ${
-                darkMode ? 'bg-white text-[#09080D]' : 'bg-[#111018] text-white'
-              }`}
+              className="quo-btn-lime inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm shadow-sm"
             >
               <span>Open Niva</span>
-              <span
-                className={`flex h-8 w-8 items-center justify-center rounded-full transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                  darkMode ? 'bg-[#09080D] text-white' : 'bg-white text-[#111018]'
-                }`}
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </span>
+              <ArrowUpRight className="h-4 w-4" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Architectural Hero */}
-      <section
-        className={`relative flex min-h-[90vh] items-center justify-center overflow-hidden pt-[96px] pb-20 ${
-          darkMode ? 'bg-[#09080D]' : 'bg-[#FAF7F2]'
-        }`}
-      >
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: darkMode
-              ? 'radial-gradient(ellipse 75% 60% at 15% 85%, rgba(234, 88, 12, 0.34), transparent 60%), radial-gradient(ellipse 68% 55% at 86% 20%, rgba(13, 148, 136, 0.32), transparent 58%)'
-              : 'radial-gradient(ellipse 75% 60% at 15% 85%, rgba(249, 115, 22, 0.18), transparent 60%), radial-gradient(ellipse 68% 55% at 86% 20%, rgba(13, 148, 136, 0.16), transparent 58%)',
-          }}
-        />
-
-        <div className="relative z-10 mx-auto max-w-5xl px-5 text-center sm:px-8">
+      {/* Quo-Style Product-Led Hero */}
+      <section className="pt-[132px] pb-16 sm:pt-[152px] sm:pb-24">
+        <div className="mx-auto max-w-6xl px-5 text-center sm:px-8">
           <div
-            className={`mb-7 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold tracking-wide backdrop-blur-md ${
+            className={`mb-7 inline-flex items-center gap-2.5 rounded-full border px-4 py-1.5 text-xs font-bold tracking-wide ${
               darkMode
-                ? 'border-white/15 bg-white/[0.06] text-white/85'
-                : 'border-[#FDBA74]/60 bg-white/90 text-[#9A3412] shadow-sm'
+                ? 'border-white/15 bg-white/[0.05] text-white/90'
+                : 'border-black/10 bg-[#F7F7F5] text-[#0A0A0A]'
             }`}
           >
             <span
@@ -134,146 +115,149 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 sarvamConfigured ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
               }`}
             />
-            Sarvam AI Year-End Hackathon · Call Family More Track
+            SARVAM AI YEAR-END HACKATHON · CALL FAMILY MORE
           </div>
 
-          <h1
-            className={`font-syne text-5xl font-semibold leading-[1.04] tracking-[-0.03em] sm:text-7xl lg:text-[80px] ${
-              darkMode ? 'text-white' : 'text-[#111018]'
-            }`}
-          >
-            Call home in any language.
-            <br />
-            Shield parents from scams.
+          <h1 className="font-syne mx-auto max-w-4xl text-5xl font-extrabold leading-[1.01] tracking-[-0.045em] sm:text-7xl lg:text-[82px]">
+            The family phone that speaks{' '}
+            <span className="inline-block rounded-2xl bg-[#EDFC47] px-3 py-0.5 text-[#0A0A0A]">
+              every Indian tongue.
+            </span>
           </h1>
 
           <p
-            className={`mx-auto mt-7 max-w-2xl text-base leading-relaxed sm:text-lg ${
-              darkMode ? 'text-white/75' : 'text-[#57534E]'
+            className={`mx-auto mt-7 max-w-2xl text-base leading-relaxed sm:text-xl ${
+              darkMode ? 'text-white/65' : 'text-[#525252]'
             }`}
           >
-            Niva bridges English &amp; Hinglish with 10+ Indian languages using Sarvam AI — translating
-            voice notes warmly, auditing confusing hospital bills &amp; scam SMS in 44ms, and preserving
-            every family story.
+            Niva translates voice notes warmly across 11 Indian languages, audits confusing hospital
+            bills &amp; KYC scam SMS in 44ms with spoken warnings, and keeps every family memory safe.
           </p>
 
-          <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
+          <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
             <button
               type="button"
               onClick={onLaunchApp}
-              className={`group inline-flex items-center gap-4 rounded-full py-2 pl-7 pr-2 text-base font-semibold shadow-2xl transition hover:scale-[1.02] ${
-                darkMode ? 'bg-white text-[#09080D]' : 'bg-[#111018] text-white'
-              }`}
+              className="quo-btn-lime inline-flex items-center gap-2.5 rounded-full px-8 py-4 text-base shadow-lg"
             >
-              <span>Start Your Family Hub</span>
-              <span
-                className={`flex h-10 w-10 items-center justify-center rounded-full transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                  darkMode ? 'bg-[#09080D] text-white' : 'bg-white text-[#111018]'
-                }`}
-              >
-                <ArrowUpRight className="h-5 w-5" />
-              </span>
+              <span>Launch Family Workspace</span>
+              <ArrowRight className="h-4 w-4" />
             </button>
-
             <a
-              href="#pillars"
-              className={`inline-flex items-center gap-2 rounded-full border px-7 py-3.5 text-sm font-semibold transition ${
+              href="#stack"
+              className={`inline-flex items-center gap-2 rounded-full border px-7 py-4 text-sm font-bold transition ${
                 darkMode
-                  ? 'border-white/20 bg-white/5 text-white hover:bg-white/10'
-                  : 'border-[#E7DDD0] bg-white text-[#111018] hover:bg-[#FFF7ED]'
+                  ? 'border-white/15 bg-white/5 text-white hover:bg-white/10'
+                  : 'border-black/12 bg-white text-[#0A0A0A] hover:bg-[#F7F7F5]'
               }`}
             >
-              <Sparkles className="h-4 w-4 text-[#EA580C]" />
-              Explore 6 Sarvam Engines
+              <Sparkles className="h-4 w-4" />
+              Powered by 6 Sarvam Models
             </a>
           </div>
-        </div>
-      </section>
 
-      {/* 4-Card Pastel Bento Grid */}
-      <section id="pillars" className="bg-white py-20 text-[#111018] sm:py-24">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <div className="grid gap-5 lg:grid-cols-12">
-            {/* Large Left Card: Warm Apricot */}
-            <div className="flex flex-col justify-between rounded-[28px] bg-[#FFF1E6] p-8 sm:p-10 lg:col-span-6">
-              <div>
-                <div className="mb-7 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EA580C]/15 text-[#C2410C]">
-                  <Mic className="h-6 w-6" />
+          {/* Quo-Style Interactive Shared Workspace Preview */}
+          <div id="workspace" className="mt-16 text-left">
+            <div className="overflow-hidden rounded-[28px] border border-black/15 bg-[#0A0A0A] text-white shadow-[0_32px_90px_rgba(0,0,0,0.22)]">
+              {/* Window Top Bar */}
+              <div className="flex items-center justify-between border-b border-white/10 px-6 py-3.5 text-xs text-white/55">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                  <span className="ml-3 font-mono text-[11px] text-white/60">niva · family workspace</span>
                 </div>
-                <h2 className="font-syne text-3xl font-semibold tracking-tight text-[#111018]">
-                  Cross-Language Voice Bridge
-                </h2>
-                <p className="mt-3 text-[15px] leading-relaxed text-[#44403C]">
-                  Speak naturally in English or Hinglish. Saaras transcribes code-mixed speech,
-                  Mayura translates warmly, and Bulbul speaks in Hindi, Tamil, Telugu, Bengali,
-                  Marathi, Gujarati, Kannada, Malayalam, Punjabi, or Odia.
-                </p>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EDFC47]/15 px-3 py-0.5 font-mono text-[11px] font-bold text-[#EDFC47]">
+                  <PhoneCall className="h-3 w-3" /> 11 Indian Languages Live
+                </span>
               </div>
-              <div className="mt-8 rounded-2xl bg-[#111018] p-5 text-white">
-                <div className="flex items-center justify-between text-xs text-white/60">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#FB923C]">
-                    <Volume2 className="h-4 w-4" /> Saaras → Mayura → Bulbul
-                  </span>
-                  <span className="font-mono">11 Indian Languages</span>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl bg-white/[0.06] p-3">
-                    <div className="text-[10px] uppercase text-white/45">You speak (EN-IN)</div>
-                    <div className="mt-1 font-medium text-white/90">
-                      Record live mic or type a note
+
+              {/* 3-Column Quo Shared Inbox Preview */}
+              <div className="grid lg:grid-cols-12">
+                {/* Left Rail */}
+                <div className="border-b border-white/10 p-5 lg:col-span-3 lg:border-b-0 lg:border-r">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-white/40">
+                    Family Circle
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    <div className="flex items-center justify-between rounded-xl bg-[#EDFC47] px-3.5 py-2.5 text-[#0A0A0A]">
+                      <div>
+                        <div className="text-sm font-extrabold">Amma</div>
+                        <div className="text-[11px] font-semibold opacity-75">Hindi · Bulbul v3</div>
+                      </div>
+                      <Mic className="h-4 w-4" />
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-white/80">
+                      <div>
+                        <div className="text-sm font-bold">Appa</div>
+                        <div className="text-[11px] text-white/45">Tamil · Bill Shield</div>
+                      </div>
+                      <ShieldAlert className="h-4 w-4 text-white/40" />
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-white/80">
+                      <div>
+                        <div className="text-sm font-bold">Dadi</div>
+                        <div className="text-[11px] text-white/45">Punjabi · Vault</div>
+                      </div>
+                      <BookHeart className="h-4 w-4 text-white/40" />
                     </div>
                   </div>
-                  <div className="rounded-xl bg-[#0D9488]/20 border border-[#0D9488]/40 p-3">
-                    <div className="text-[10px] uppercase text-[#5EEAD4]">Parents hear (HI/TA/TE…)</div>
-                    <div className="mt-1 font-medium text-white">
-                      Warm native Bulbul audio playback
+                </div>
+
+                {/* Center Live Voice Bridge Thread */}
+                <div className="p-6 lg:col-span-5 lg:border-r lg:border-white/10">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-white/45">
+                      Voice Bridge · EN-IN → HI-IN
+                    </span>
+                    <span className="font-mono text-[11px] text-[#EDFC47]">Saaras → Mayura → Bulbul</span>
+                  </div>
+                  <div className="mt-5 space-y-3.5">
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
+                      <div className="text-[11px] font-semibold text-white/45">You spoke (English)</div>
+                      <p className="mt-1 text-sm text-white/90">
+                        “Amma, did you take your morning medicine and rest well today?”
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-[#EDFC47]/35 bg-[#EDFC47]/10 p-4">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-[#EDFC47]">
+                        <span>Translated &amp; Spoken in Hindi</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Volume2 className="h-3.5 w-3.5" /> Bulbul v3 Audio
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-base font-bold text-white">
+                        “अम्मा, क्या आपने आज सुबह की दवाई ली और अच्छे से आराम किया?”
+                      </p>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
 
-            {/* Right Column */}
-            <div className="grid gap-5 lg:col-span-6">
-              <div className="rounded-[28px] bg-[#E6FAF7] p-8 sm:p-10">
-                <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0D9488]/15 text-[#0F766E]">
-                  <ShieldAlert className="h-6 w-6" />
-                </div>
-                <h3 className="font-syne text-2xl font-semibold text-[#111018] sm:text-3xl">
-                  44ms Bill &amp; Scam Shield
-                </h3>
-                <p className="mt-3 text-[15px] leading-relaxed text-[#44403C]">
-                  Upload any hospital bill, prescription, or suspicious KYC SMS. Document AI extracts
-                  line items, Sarvam Prism computes calibrated Scam &amp; Overcharge probabilities, and
-                  Bulbul warns parents out loud in their mother tongue.
-                </p>
-              </div>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="rounded-[28px] bg-[#FEF9C3] p-8">
-                  <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#CA8A04]/15 text-[#A16207]">
-                    <BookHeart className="h-6 w-6" />
+                {/* Right 44ms Bill & Scam Shield Panel */}
+                <div className="p-6 lg:col-span-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-white/45">
+                      44ms Scam Shield
+                    </span>
+                    <span className="rounded-full bg-rose-500/20 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-rose-300">
+                      HIGH RISK · 94%
+                    </span>
                   </div>
-                  <h3 className="font-syne text-2xl font-semibold text-[#111018]">
-                    Family Memory Vault
-                  </h3>
-                  <p className="mt-3 text-sm leading-relaxed text-[#44403C]">
-                    Sarvam 105B turns call notes into recipes, health follow-ups, and gentle reminders
-                    so you never forget a promise made to Mom or Dad.
-                  </p>
-                </div>
-
-                <div className="rounded-[28px] bg-[#F3E8FF] p-8">
-                  <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7C3AED]/15 text-[#6D28D9]">
-                    <HeartHandshake className="h-6 w-6" />
+                  <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
+                    <div className="text-xs font-semibold text-white/80">
+                      Suspicious Bank KYC SMS Detected
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full w-[94%] rounded-full bg-rose-500" />
+                    </div>
+                    <p className="text-xs leading-relaxed text-white/65">
+                      Sarvam Prism flagged phishing urgency &amp; fake OTP link. Native spoken warning
+                      delivered automatically to your parent.
+                    </p>
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#EDFC47]">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Auto-logged to Family Memory Vault
+                    </div>
                   </div>
-                  <h3 className="font-syne text-2xl font-semibold text-[#111018]">
-                    Private By Design
-                  </h3>
-                  <p className="mt-3 text-sm leading-relaxed text-[#44403C]">
-                    Every family circle is isolated per authenticated account with scrypt password
-                    hashing and zero shared or demo data.
-                  </p>
                 </div>
               </div>
             </div>
@@ -281,35 +265,94 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* Deep Teal Sarvam Stack Strip */}
-      <section id="stack" className="bg-[#0F766E] py-20 text-white">
+      {/* Crisp 3-Card Feature Grid */}
+      <section
+        id="pillars"
+        className={`border-y py-20 sm:py-24 ${
+          darkMode ? 'border-white/10 bg-[#111111]' : 'border-black/8 bg-[#F7F7F5]'
+        }`}
+      >
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="max-w-2xl">
+            <div className="text-xs font-extrabold uppercase tracking-[0.18em] opacity-55">
+              BUILT FOR REAL FAMILIES
+            </div>
+            <h2 className="font-syne mt-2 text-3xl font-extrabold sm:text-5xl">
+              Everything you need to stay close &amp; keep parents safe.
+            </h2>
+          </div>
+
+          <div className="mt-12 grid gap-6 lg:grid-cols-3">
+            <div className="quo-card rounded-[24px] p-8 space-y-4">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EDFC47] text-[#0A0A0A]">
+                <Mic className="h-5 w-5" />
+              </div>
+              <h3 className="font-syne text-2xl font-extrabold">Cross-Language Voice Bridge</h3>
+              <p className={`text-sm leading-relaxed ${darkMode ? 'text-white/65' : 'text-[#525252]'}`}>
+                Record your voice in English or Hinglish. Saaras transcribes code-mixed speech,
+                Mayura translates warmly, and Bulbul v3 speaks naturally in 11 Indian languages.
+              </p>
+            </div>
+
+            <div className="quo-card rounded-[24px] p-8 space-y-4">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0A0A0A] text-[#EDFC47] dark:bg-white dark:text-[#0A0A0A]">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <h3 className="font-syne text-2xl font-extrabold">44ms Bill &amp; Scam Shield</h3>
+              <p className={`text-sm leading-relaxed ${darkMode ? 'text-white/65' : 'text-[#525252]'}`}>
+                Upload a hospital bill photo or paste a suspicious KYC SMS. Sarvam Prism scores
+                scam &amp; overcharge risk and reads a calm warning aloud in your parent&apos;s tongue.
+              </p>
+            </div>
+
+            <div className="quo-card rounded-[24px] p-8 space-y-4">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EDFC47] text-[#0A0A0A]">
+                <BookHeart className="h-5 w-5" />
+              </div>
+              <h3 className="font-syne text-2xl font-extrabold">Living Family Memory Vault</h3>
+              <p className={`text-sm leading-relaxed ${darkMode ? 'text-white/65' : 'text-[#525252]'}`}>
+                Sarvam 105B turns call notes into recipes, doctor follow-ups, and gentle reminders
+                so you never forget a promise made to Mom or Dad.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Jet-Black Sarvam 6-Engine Showcase */}
+      <section id="stack" className="bg-[#0A0A0A] py-20 text-white sm:py-24">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
-              <div className="text-xs font-bold uppercase tracking-[0.18em] text-teal-200">
-                BUILT NATIVELY ON SARVAM AI
+              <div className="font-mono text-xs font-bold uppercase tracking-[0.18em] text-[#EDFC47]">
+                NATIVE SARVAM AI ARCHITECTURE
               </div>
-              <h2 className="font-syne mt-2 text-3xl font-semibold sm:text-5xl">
-                6 Sarvam Products. One Family Hub.
+              <h2 className="font-syne mt-2 text-3xl font-extrabold sm:text-5xl">
+                6 Sarvam Products. Zero Mocks.
               </h2>
             </div>
             <button
               type="button"
               onClick={onLaunchApp}
-              className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#0F766E] shadow-lg hover:opacity-95 transition"
+              className="quo-btn-lime inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-sm"
             >
-              Launch Niva Now <ArrowUpRight className="h-4 w-4" />
+              Open Niva Workspace <ArrowUpRight className="h-4 w-4" />
             </button>
           </div>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {SARVAM_STACK.map((item) => (
+            {SARVAM_ENGINES.map((item) => (
               <div
                 key={item.name}
-                className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-md"
+                className="rounded-2xl border border-white/10 bg-[#141414] p-6 transition hover:border-[#EDFC47]/45"
               >
-                <div className="font-syne text-lg font-bold text-white">{item.name}</div>
-                <div className="mt-1 text-sm text-teal-100">{item.role}</div>
+                <div className="flex items-center justify-between">
+                  <span className="font-syne text-lg font-extrabold text-white">{item.name}</span>
+                  <span className="rounded-full bg-[#EDFC47]/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#EDFC47]">
+                    {item.tag}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-white/65">{item.role}</p>
               </div>
             ))}
           </div>
@@ -317,20 +360,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* Footer */}
-      <footer id="how" className="bg-[#09080D] py-14 text-white">
+      <footer className="border-t border-white/10 bg-[#0A0A0A] py-12 text-white">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-5 sm:flex-row sm:items-center sm:px-8">
           <div>
             <NivaLogo size="md" light />
-            <p className="mt-2 text-xs text-white/55">
-              Call Family More · Powered by Sarvam AI (Saaras, Mayura, Bulbul, Prism, Vision, 105B)
+            <p className="mt-2 text-xs text-white/50">
+              Call Family More · Powered by Sarvam AI (Saaras v3, Mayura v1, Bulbul v3, Prism, Vision, 105B)
             </p>
           </div>
-          <div className="flex items-center gap-4 text-xs text-white/60">
+          <div className="flex items-center gap-5 text-xs text-white/60">
             <span className="inline-flex items-center gap-1.5">
-              <FileSearch className="h-3.5 w-3.5 text-[#F97316]" /> Zero Mocks
+              <Lock className="h-3.5 w-3.5 text-[#EDFC47]" /> Private Postgres Persistence
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Globe2 className="h-3.5 w-3.5 text-[#14B8A6]" /> 11 Indian Languages
+              <Globe2 className="h-3.5 w-3.5 text-[#EDFC47]" /> 11 Indian Languages
             </span>
           </div>
         </div>

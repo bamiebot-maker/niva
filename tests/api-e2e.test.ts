@@ -220,16 +220,42 @@ describe('Niva End-to-End, Integration & Security Suite', () => {
     form.append('direction', 'outbound');
 
     const res = await apiJson<{
-      message: { original_text: string; translated_text: string; audio_base64: string };
+      message: { id: number; original_text: string; translated_text: string; audio_base64: string; has_audio: boolean };
     }>(`/api/voice-bridge/${memberAId}`, { method: 'POST', body: form }, tokenA);
 
     expect(res.status).toBe(201);
     expect(res.data.message.original_text).toContain('medicine');
     expect(res.data.message.translated_text).toContain('अम्मा');
     expect(res.data.message.audio_base64.length).toBeGreaterThan(10);
+    expect(res.data.message.has_audio).toBe(true);
     expect(sarvamCalls.some((c) => c.url.endsWith('/speech-to-text') && c.apiKeyHeader === 'test-live-contract-key')).toBe(true);
     expect(sarvamCalls.some((c) => c.url.endsWith('/translate'))).toBe(true);
     expect(sarvamCalls.some((c) => c.url.endsWith('/text-to-speech'))).toBe(true);
+
+    // List omits audio_base64 blob to stay fast, and lazy audio endpoint enforces user isolation
+    const listRes = await apiJson<{ messages: Array<{ id: number; has_audio: boolean; audio_base64?: string }> }>(
+      `/api/voice-bridge/${memberAId}`,
+      {},
+      tokenA
+    );
+    expect(listRes.status).toBe(200);
+    expect(listRes.data.messages[0].has_audio).toBe(true);
+    expect(listRes.data.messages[0].audio_base64).toBeUndefined();
+
+    const audioOwn = await apiJson<{ audio_base64: string }>(`/api/voice-bridge/audio/${res.data.message.id}`, {}, tokenA);
+    expect(audioOwn.status).toBe(200);
+    expect(audioOwn.data.audio_base64.length).toBeGreaterThan(10);
+
+    const audioOther = await apiJson(`/api/voice-bridge/audio/${res.data.message.id}`, {}, tokenB);
+    expect(audioOther.status).toBe(404);
+  });
+
+  it('rejects unsupported non-image files (e.g. PDF) on bill-shield upload with 422', async () => {
+    const form = new FormData();
+    form.append('file', new Blob(['%PDF-1.4 fake'], { type: 'application/pdf' }), 'bill.pdf');
+    const res = await apiJson<{ error: string }>('/api/bill-shield', { method: 'POST', body: form }, tokenA);
+    expect(res.status).toBe(422);
+    expect(res.data.error).toContain('JPEG, PNG, or WebP');
   });
 
   it('executes 44ms Bill & Scam Shield (Prism + 105B + Mayura + Bulbul) and auto-logs Scam Alert memory', async () => {

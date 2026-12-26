@@ -4,7 +4,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 import multer from 'multer';
 import { z } from 'zod';
-import { getDb } from './db.js';
+import { createStore, type NivaStore } from './db.js';
 import { generateSessionToken, hashPassword, hashToken, verifyPassword } from './crypto.js';
 import { getLanguageMeta, isSupportedLanguage, SUPPORTED_LANGUAGES } from './languages.js';
 import {
@@ -28,9 +28,41 @@ declare module 'express-serve-static-core' {
   }
 }
 
-const upload = multer({
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const ALLOWED_AUDIO_MIME = new Set([
+  'audio/webm',
+  'audio/wav',
+  'audio/wave',
+  'audio/x-wav',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/mp4',
+  'audio/ogg',
+  'application/octet-stream',
+]);
+
+const audioUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_AUDIO_MIME.has(file.mimetype.toLowerCase()) || file.mimetype.startsWith('audio/')) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('Unsupported audio format. Please record or upload WebM, WAV, MP3, or OGG audio.'));
+  },
+});
+
+const billUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_IMAGE_MIME.has(file.mimetype.toLowerCase())) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('Unsupported file format. Upload a JPEG, PNG, or WebP bill photo, or paste the text directly.'));
+  },
 });
 
 const signupSchema = z.object({
@@ -79,8 +111,13 @@ const memoryPatchSchema = z.object({
 function createRateLimiter(maxPerMinute: number) {
   const hits = new Map<string, { count: number; resetAt: number }>();
   return (req: Request, res: Response, next: NextFunction) => {
-    const key = `${req.ip || 'local'}:${req.path}`;
     const now = Date.now();
+    if (hits.size > 500) {
+      for (const [k, v] of hits.entries()) {
+        if (now > v.resetAt) hits.delete(k);
+      }
+    }
+    const key = `${req.ip || 'local'}:${req.path}`;
     const cur = hits.get(key);
     if (!cur || now > cur.resetAt) {
       hits.set(key, { count: 1, resetAt: now + 60_000 });
@@ -116,7 +153,7 @@ function parseBearerOrCookieToken(req: Request): string | null {
 }
 
 function setSessionCookie(res: Response, rawToken: string): void {
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
   const attrs = [
     `niva_session=${encodeURIComponent(rawToken)}`,
     'Path=/',
@@ -129,67 +166,92 @@ function setSessionCookie(res: Response, rawToken: string): void {
 }
 
 function clearSessionCookie(res: Response): void {
-  res.setHeader('Set-Cookie', 'niva_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+  res.setHeader(
+    'Set-Cookie',
+    `niva_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isProd ? '; Secure' : ''}`
+  );
 }
 
-export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = {}) {
+function buildAllowedOrigins(): Set<string> {
+  const set = new Set<string>([
+    'http://localhost:5179',
+    'http://127.0.0.1:5179',
+    'http://localhost:4090',
+    'http://127.0.0.1:4090',
+    'https://niva-tau.vercel.app',
+  ]);
+  if (process.env.APP_URL) set.add(process.env.APP_URL.replace(/\/+$/, ''));
+  if (process.env.VERCEL_URL) set.add(`https://${process.env.VERCEL_URL}`);
+  return set;
+}
+
+export function createApp(options: { dbPath?: string; sarvam?: SarvamClient; store?: NivaStore } = {}) {
   const app = express();
   const sarvam = options.sarvam || createSarvamClient();
-  const db = getDb(options.dbPath);
+  const store = options.store || createStore(options.dbPath);
+  const allowedOrigins = buildAllowedOrigins();
 
-  app.use(cors({ origin: true, credentials: true }));
+  app.use(
+    cors({
+      origin(origin, cb) {
+        if (!origin || allowedOrigins.has(origin) || origin.endsWith('.vercel.app')) {
+          cb(null, true);
+          return;
+        }
+        cb(new Error('Origin not allowed by CORS'));
+      },
+      credentials: true,
+    })
+  );
   app.use(express.json({ limit: '4mb' }));
 
-  const requireAuth = (req: Request, res: Response, next: NextFunction) => {
-    const raw = parseBearerOrCookieToken(req);
-    if (!raw) {
-      res.status(401).json({ error: 'Authentication required.' });
-      return;
-    }
-    const tokenHash = hashToken(raw);
-    const row = db
-      .prepare(
-        `SELECT u.id, u.email, u.full_name, u.preferred_language, u.created_at, s.expires_at
-         FROM sessions s
-         JOIN users u ON u.id = s.user_id
-         WHERE s.token_hash = ?`
-      )
-      .get(tokenHash) as
-      | {
-          id: number;
-          email: string;
-          full_name: string;
-          preferred_language: string;
-          created_at: string;
-          expires_at: string;
-        }
-      | undefined;
+  const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const raw = parseBearerOrCookieToken(req);
+      if (!raw) {
+        res.status(401).json({ error: 'Authentication required.' });
+        return;
+      }
+      const tokenHash = hashToken(raw);
+      const row = await store.findSessionUser(tokenHash);
+      if (!row || new Date(row.expires_at).getTime() <= Date.now()) {
+        res.status(401).json({ error: 'Session expired. Please sign in again.' });
+        return;
+      }
 
-    if (!row || new Date(row.expires_at).getTime() <= Date.now()) {
-      res.status(401).json({ error: 'Session expired. Please sign in again.' });
-      return;
+      req.authUser = {
+        id: row.id,
+        email: row.email,
+        fullName: row.full_name,
+        preferredLanguage: row.preferred_language,
+        createdAt: row.created_at,
+      };
+      next();
+    } catch (err) {
+      console.error('[niva:auth]', { route: req.path, message: err instanceof Error ? err.message : 'Auth DB error' });
+      res.status(500).json({ error: 'Unable to verify session right now.' });
     }
-
-    req.authUser = {
-      id: row.id,
-      email: row.email,
-      fullName: row.full_name,
-      preferredLanguage: row.preferred_language,
-      createdAt: row.created_at,
-    };
-    next();
   };
 
-  function handleSarvamError(err: unknown, res: Response) {
+  function handleSarvamError(req: Request, err: unknown, res: Response) {
     if (err instanceof SarvamConfigError) {
+      console.error('[niva:sarvam]', { route: req.path, status: err.status, code: err.code });
       res.status(err.status).json({ error: err.message, code: err.code });
       return;
     }
     if (err instanceof SarvamUpstreamError) {
+      console.error('[niva:sarvam]', {
+        route: req.path,
+        status: err.status,
+        code: err.code,
+        upstreamStatus: err.upstreamStatus,
+      });
       res.status(err.status).json({ error: err.message, code: err.code });
       return;
     }
     const msg = err instanceof Error ? err.message : 'Internal server error';
+    console.error('[niva:error]', { route: req.path, status: 500, message: msg });
     res.status(500).json({ error: msg });
   }
 
@@ -198,6 +260,7 @@ export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = 
     res.json({
       ok: true,
       service: 'niva',
+      db: store.backend,
       sarvamConfigured: sarvam.isConfigured(),
       languages: SUPPORTED_LANGUAGES,
       timestamp: new Date().toISOString(),
@@ -205,99 +268,90 @@ export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = 
   });
 
   // ==================== AUTH ====================
-  app.post('/api/auth/signup', createRateLimiter(20), (req, res) => {
-    const parsed = signupSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid signup input.' });
-      return;
+  app.post('/api/auth/signup', createRateLimiter(20), async (req, res) => {
+    try {
+      const parsed = signupSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid signup input.' });
+        return;
+      }
+      const { email, password, fullName, preferredLanguage } = parsed.data;
+      const existing = await store.findUserByEmail(email);
+      if (existing) {
+        res.status(409).json({ error: 'An account with this email already exists.' });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const passwordHash = hashPassword(password);
+      const userId = await store.createUser({
+        email,
+        fullName,
+        preferredLanguage,
+        passwordHash,
+        createdAt: now,
+      });
+
+      const { raw, hash } = generateSessionToken();
+      const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+      await store.createSession({ userId, tokenHash: hash, expiresAt, createdAt: now });
+
+      setSessionCookie(res, raw);
+      res.status(201).json({
+        token: raw,
+        user: { id: userId, email, fullName, preferredLanguage, createdAt: now },
+      });
+    } catch (err) {
+      handleSarvamError(req, err, res);
     }
-    const { email, password, fullName, preferredLanguage } = parsed.data;
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-    if (existing) {
-      res.status(409).json({ error: 'An account with this email already exists.' });
-      return;
-    }
-
-    const now = new Date().toISOString();
-    const passwordHash = hashPassword(password);
-    const info = db
-      .prepare(
-        'INSERT INTO users (email, full_name, preferred_language, password_hash, created_at) VALUES (?, ?, ?, ?, ?)'
-      )
-      .run(email, fullName, preferredLanguage, passwordHash, now);
-
-    const userId = Number(info.lastInsertRowid);
-    const { raw, hash } = generateSessionToken();
-    const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-    db.prepare('INSERT INTO sessions (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)').run(
-      userId,
-      hash,
-      expiresAt,
-      now
-    );
-
-    setSessionCookie(res, raw);
-    res.status(201).json({
-      token: raw,
-      user: { id: userId, email, fullName, preferredLanguage, createdAt: now },
-    });
   });
 
-  app.post('/api/auth/login', createRateLimiter(20), (req, res) => {
-    const parsed = loginSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid login input.' });
-      return;
+  app.post('/api/auth/login', createRateLimiter(20), async (req, res) => {
+    try {
+      const parsed = loginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid login input.' });
+        return;
+      }
+      const { email, password } = parsed.data;
+      const row = await store.findUserByEmail(email);
+      if (!row || !verifyPassword(password, row.password_hash)) {
+        res.status(401).json({ error: 'Invalid email or password.' });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const { raw, hash } = generateSessionToken();
+      const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+      await store.createSession({ userId: row.id, tokenHash: hash, expiresAt, createdAt: now });
+
+      setSessionCookie(res, raw);
+      res.json({
+        token: raw,
+        user: {
+          id: row.id,
+          email: row.email,
+          fullName: row.full_name,
+          preferredLanguage: row.preferred_language,
+          createdAt: row.created_at,
+        },
+      });
+    } catch (err) {
+      handleSarvamError(req, err, res);
     }
-    const { email, password } = parsed.data;
-    const row = db
-      .prepare('SELECT id, email, full_name, preferred_language, password_hash, created_at FROM users WHERE email = ?')
-      .get(email) as
-      | {
-          id: number;
-          email: string;
-          full_name: string;
-          preferred_language: string;
-          password_hash: string;
-          created_at: string;
-        }
-      | undefined;
-
-    if (!row || !verifyPassword(password, row.password_hash)) {
-      res.status(401).json({ error: 'Invalid email or password.' });
-      return;
-    }
-
-    const now = new Date().toISOString();
-    const { raw, hash } = generateSessionToken();
-    const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-    db.prepare('INSERT INTO sessions (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)').run(
-      row.id,
-      hash,
-      expiresAt,
-      now
-    );
-
-    setSessionCookie(res, raw);
-    res.json({
-      token: raw,
-      user: {
-        id: row.id,
-        email: row.email,
-        fullName: row.full_name,
-        preferredLanguage: row.preferred_language,
-        createdAt: row.created_at,
-      },
-    });
   });
 
-  app.post('/api/auth/logout', (req, res) => {
-    const raw = parseBearerOrCookieToken(req);
-    if (raw) {
-      db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(raw));
+  app.post('/api/auth/logout', async (req, res) => {
+    try {
+      const raw = parseBearerOrCookieToken(req);
+      if (raw) {
+        await store.deleteSession(hashToken(raw));
+      }
+      clearSessionCookie(res);
+      res.json({ ok: true });
+    } catch (err) {
+      handleSarvamError(req, err, res);
     }
-    clearSessionCookie(res);
-    res.json({ ok: true });
   });
 
   app.get('/api/auth/me', requireAuth, (req, res) => {
@@ -305,128 +359,141 @@ export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = 
   });
 
   // ==================== FAMILY CIRCLE CRUD ====================
-  app.get('/api/family', requireAuth, (req, res) => {
-    const rows = db
-      .prepare('SELECT * FROM family_members WHERE user_id = ? ORDER BY id DESC')
-      .all(req.authUser!.id);
-    res.json({ members: rows });
+  app.get('/api/family', requireAuth, async (req, res) => {
+    try {
+      const members = await store.listFamily(req.authUser!.id);
+      res.json({ members });
+    } catch (err) {
+      handleSarvamError(req, err, res);
+    }
   });
 
-  app.post('/api/family', requireAuth, (req, res) => {
-    const parsed = familyMemberSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid family member.' });
-      return;
+  app.post('/api/family', requireAuth, async (req, res) => {
+    try {
+      const parsed = familyMemberSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid family member.' });
+        return;
+      }
+      const d = parsed.data;
+      const speaker = d.voiceSpeaker || getLanguageMeta(d.preferredLanguage).defaultSpeaker;
+      const member = await store.createFamilyMember({
+        userId: req.authUser!.id,
+        name: d.name,
+        relationship: d.relationship,
+        phone: d.phone,
+        preferredLanguage: d.preferredLanguage,
+        voiceSpeaker: speaker,
+        callCadenceDays: d.callCadenceDays,
+        createdAt: new Date().toISOString(),
+      });
+      res.status(201).json({ member });
+    } catch (err) {
+      handleSarvamError(req, err, res);
     }
-    const d = parsed.data;
-    const speaker = d.voiceSpeaker || getLanguageMeta(d.preferredLanguage).defaultSpeaker;
-    const now = new Date().toISOString();
-    const info = db
-      .prepare(
-        `INSERT INTO family_members (user_id, name, relationship, phone, preferred_language, voice_speaker, call_cadence_days, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(req.authUser!.id, d.name, d.relationship, d.phone, d.preferredLanguage, speaker, d.callCadenceDays, now);
-
-    const created = db
-      .prepare('SELECT * FROM family_members WHERE id = ?')
-      .get(Number(info.lastInsertRowid));
-    res.status(201).json({ member: created });
   });
 
-  app.patch('/api/family/:id', requireAuth, (req, res) => {
-    const memberId = Number(req.params.id);
-    if (!Number.isInteger(memberId) || memberId <= 0) {
-      res.status(400).json({ error: 'Invalid family member id.' });
-      return;
+  app.patch('/api/family/:id', requireAuth, async (req, res) => {
+    try {
+      const memberId = Number(req.params.id);
+      if (!Number.isInteger(memberId) || memberId <= 0) {
+        res.status(400).json({ error: 'Invalid family member id.' });
+        return;
+      }
+      const existing = await store.getFamilyMember(memberId, req.authUser!.id);
+      if (!existing) {
+        res.status(404).json({ error: 'Family member not found.' });
+        return;
+      }
+      const parsed = familyMemberPatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid update.' });
+        return;
+      }
+      const d = parsed.data;
+      const updated = await store.updateFamilyMember(memberId, req.authUser!.id, {
+        name: d.name ?? existing.name,
+        relationship: d.relationship ?? existing.relationship,
+        phone: d.phone ?? existing.phone,
+        preferredLanguage: d.preferredLanguage ?? existing.preferred_language,
+        voiceSpeaker: d.voiceSpeaker ?? existing.voice_speaker,
+        callCadenceDays: d.callCadenceDays ?? existing.call_cadence_days,
+      });
+      res.json({ member: updated });
+    } catch (err) {
+      handleSarvamError(req, err, res);
     }
-    const existing = db
-      .prepare('SELECT * FROM family_members WHERE id = ? AND user_id = ?')
-      .get(memberId, req.authUser!.id) as Record<string, any> | undefined;
-    if (!existing) {
-      res.status(404).json({ error: 'Family member not found.' });
-      return;
-    }
-    const parsed = familyMemberPatchSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid update.' });
-      return;
-    }
-    const d = parsed.data;
-    const nextLang = d.preferredLanguage ?? existing.preferred_language;
-    db.prepare(
-      `UPDATE family_members
-       SET name = ?, relationship = ?, phone = ?, preferred_language = ?, voice_speaker = ?, call_cadence_days = ?
-       WHERE id = ? AND user_id = ?`
-    ).run(
-      d.name ?? existing.name,
-      d.relationship ?? existing.relationship,
-      d.phone ?? existing.phone,
-      nextLang,
-      d.voiceSpeaker ?? existing.voice_speaker,
-      d.callCadenceDays ?? existing.call_cadence_days,
-      memberId,
-      req.authUser!.id
-    );
-
-    const updated = db.prepare('SELECT * FROM family_members WHERE id = ?').get(memberId);
-    res.json({ member: updated });
   });
 
-  app.delete('/api/family/:id', requireAuth, (req, res) => {
-    const memberId = Number(req.params.id);
-    if (!Number.isInteger(memberId) || memberId <= 0) {
-      res.status(400).json({ error: 'Invalid family member id.' });
-      return;
+  app.delete('/api/family/:id', requireAuth, async (req, res) => {
+    try {
+      const memberId = Number(req.params.id);
+      if (!Number.isInteger(memberId) || memberId <= 0) {
+        res.status(400).json({ error: 'Invalid family member id.' });
+        return;
+      }
+      const deleted = await store.deleteFamilyMember(memberId, req.authUser!.id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Family member not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      handleSarvamError(req, err, res);
     }
-    const info = db
-      .prepare('DELETE FROM family_members WHERE id = ? AND user_id = ?')
-      .run(memberId, req.authUser!.id);
-    if (info.changes === 0) {
-      res.status(404).json({ error: 'Family member not found.' });
-      return;
-    }
-    res.json({ ok: true });
   });
 
   // ==================== CROSS-LANGUAGE VOICE BRIDGE ====================
-  app.get('/api/voice-bridge/:memberId', requireAuth, (req, res) => {
-    const memberId = Number(req.params.memberId);
-    const member = db
-      .prepare('SELECT * FROM family_members WHERE id = ? AND user_id = ?')
-      .get(memberId, req.authUser!.id);
-    if (!member) {
-      res.status(404).json({ error: 'Family member not found.' });
-      return;
+  app.get('/api/voice-bridge/audio/:id', requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid voice message id.' });
+        return;
+      }
+      const audioBase64 = await store.getVoiceMessageAudio(id, req.authUser!.id);
+      if (!audioBase64) {
+        res.status(404).json({ error: 'Audio clip not found.' });
+        return;
+      }
+      res.json({ audio_base64: audioBase64 });
+    } catch (err) {
+      handleSarvamError(req, err, res);
     }
-    const messages = db
-      .prepare(
-        'SELECT * FROM voice_messages WHERE family_member_id = ? AND user_id = ? ORDER BY id DESC LIMIT 40'
-      )
-      .all(memberId, req.authUser!.id);
-    res.json({ member, messages });
+  });
+
+  app.get('/api/voice-bridge/:memberId', requireAuth, async (req, res) => {
+    try {
+      const memberId = Number(req.params.memberId);
+      const member = await store.getFamilyMember(memberId, req.authUser!.id);
+      if (!member) {
+        res.status(404).json({ error: 'Family member not found.' });
+        return;
+      }
+      const messages = await store.listVoiceMessages(memberId, req.authUser!.id);
+      res.json({ member, messages });
+    } catch (err) {
+      handleSarvamError(req, err, res);
+    }
   });
 
   app.post(
     '/api/voice-bridge/:memberId',
     requireAuth,
     createRateLimiter(30),
-    upload.single('audio'),
+    (req, res, next) => {
+      audioUpload.single('audio')(req, res, (err) => {
+        if (err) {
+          res.status(422).json({ error: err instanceof Error ? err.message : 'Invalid audio file.' });
+          return;
+        }
+        next();
+      });
+    },
     async (req, res) => {
       try {
         const memberId = Number(req.params.memberId);
-        const member = db
-          .prepare('SELECT * FROM family_members WHERE id = ? AND user_id = ?')
-          .get(memberId, req.authUser!.id) as
-          | {
-              id: number;
-              name: string;
-              relationship: string;
-              preferred_language: string;
-              voice_speaker: string;
-            }
-          | undefined;
-
+        const member = await store.getFamilyMember(memberId, req.authUser!.id);
         if (!member) {
           res.status(404).json({ error: 'Family member not found.' });
           return;
@@ -464,52 +531,69 @@ export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = 
         });
 
         const now = new Date().toISOString();
-        const info = db
-          .prepare(
-            `INSERT INTO voice_messages (
-              user_id, family_member_id, direction, source_language, target_language,
-              original_text, translated_text, audio_base64, sarvam_models_json, latency_ms, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          )
-          .run(
-            req.authUser!.id,
-            member.id,
-            direction,
-            sourceLanguage,
-            targetLanguage,
-            result.originalText,
-            result.translatedText,
-            result.audioBase64,
-            JSON.stringify(result.modelsUsed),
-            result.latencyMs,
-            now
-          );
+        const message = await store.createVoiceMessage({
+          userId: req.authUser!.id,
+          familyMemberId: member.id,
+          direction,
+          sourceLanguage,
+          targetLanguage,
+          originalText: result.originalText,
+          translatedText: result.translatedText,
+          audioBase64: result.audioBase64,
+          modelsJson: JSON.stringify(result.modelsUsed),
+          latencyMs: result.latencyMs,
+          createdAt: now,
+        });
 
-        db.prepare('UPDATE family_members SET last_called_at = ? WHERE id = ?').run(now, member.id);
-
-        const message = db
-          .prepare('SELECT * FROM voice_messages WHERE id = ?')
-          .get(Number(info.lastInsertRowid));
+        await store.touchFamilyLastCalled(member.id, now);
         res.status(201).json({ message });
       } catch (err) {
-        handleSarvamError(err, res);
+        handleSarvamError(req, err, res);
       }
     }
   );
 
-  // ==================== BILL & SCAM SHIELD (DOCUMENT AI + PRISM 44ms + BULBUL) ====================
-  app.get('/api/bill-shield', requireAuth, (req, res) => {
-    const audits = db
-      .prepare('SELECT * FROM bill_audits WHERE user_id = ? ORDER BY id DESC LIMIT 30')
-      .all(req.authUser!.id);
-    res.json({ audits });
+  // ==================== BILL & SCAM SHIELD ====================
+  app.get('/api/bill-shield/audio/:id', requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid audit id.' });
+        return;
+      }
+      const audioBase64 = await store.getBillAuditAudio(id, req.authUser!.id);
+      if (!audioBase64) {
+        res.status(404).json({ error: 'Audio warning not found.' });
+        return;
+      }
+      res.json({ audio_base64: audioBase64 });
+    } catch (err) {
+      handleSarvamError(req, err, res);
+    }
+  });
+
+  app.get('/api/bill-shield', requireAuth, async (req, res) => {
+    try {
+      const audits = await store.listBillAudits(req.authUser!.id);
+      res.json({ audits });
+    } catch (err) {
+      handleSarvamError(req, err, res);
+    }
   });
 
   app.post(
     '/api/bill-shield',
     requireAuth,
     createRateLimiter(20),
-    upload.single('file'),
+    (req, res, next) => {
+      billUpload.single('file')(req, res, (err) => {
+        if (err) {
+          res.status(422).json({ error: err instanceof Error ? err.message : 'Invalid image file.' });
+          return;
+        }
+        next();
+      });
+    },
     async (req, res) => {
       try {
         const title =
@@ -527,11 +611,7 @@ export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = 
         let speaker: string | undefined;
 
         if (familyMemberId) {
-          const member = db
-            .prepare('SELECT id, preferred_language, voice_speaker FROM family_members WHERE id = ? AND user_id = ?')
-            .get(familyMemberId, req.authUser!.id) as
-            | { id: number; preferred_language: string; voice_speaker: string }
-            | undefined;
+          const member = await store.getFamilyMember(familyMemberId, req.authUser!.id);
           if (!member) {
             res.status(404).json({ error: 'Selected family member not found.' });
             return;
@@ -545,12 +625,7 @@ export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = 
           return;
         }
 
-        const inputType: 'text' | 'image' | 'pdf' = req.file
-          ? req.file.mimetype === 'application/pdf'
-            ? 'pdf'
-            : 'image'
-          : 'text';
-
+        const inputType: 'text' | 'image' = req.file ? 'image' : 'text';
         const analysis = await sarvam.runBillShield({
           text: text || undefined,
           fileBuffer: req.file?.buffer,
@@ -561,63 +636,51 @@ export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = 
         });
 
         const now = new Date().toISOString();
-        const info = db
-          .prepare(
-            `INSERT INTO bill_audits (
-              user_id, family_member_id, title, input_type, extracted_text,
-              scam_probability, overcharge_probability, verdict, prism_latency_ms,
-              explanation_en, explanation_native, native_language, audio_base64, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          )
-          .run(
-            req.authUser!.id,
-            familyMemberId,
-            title,
-            inputType,
-            analysis.extractedText,
-            analysis.risk.scamProbability,
-            analysis.risk.overchargeProbability,
-            analysis.risk.verdict,
-            analysis.risk.latencyMs,
-            analysis.explanationEn,
-            analysis.explanationNative,
-            nativeLanguage,
-            analysis.audioBase64,
-            now
-          );
+        const audit = await store.createBillAudit({
+          userId: req.authUser!.id,
+          familyMemberId,
+          title,
+          inputType,
+          extractedText: analysis.extractedText,
+          scamProbability: analysis.risk.scamProbability,
+          overchargeProbability: analysis.risk.overchargeProbability,
+          verdict: analysis.risk.verdict,
+          prismLatencyMs: analysis.risk.latencyMs,
+          explanationEn: analysis.explanationEn,
+          explanationNative: analysis.explanationNative,
+          nativeLanguage,
+          audioBase64: analysis.audioBase64,
+          createdAt: now,
+        });
 
-        const auditId = Number(info.lastInsertRowid);
-
-        // Auto-log high-risk or caution audits into the Family Memory Vault
         if (analysis.risk.verdict !== 'SAFE') {
-          db.prepare(
-            `INSERT INTO family_memories (
-              user_id, family_member_id, category, title, summary, source_type, source_id, created_at
-            ) VALUES (?, ?, 'bill', ?, ?, 'bill_audit', ?, ?)`
-          ).run(
-            req.authUser!.id,
+          await store.createMemory({
+            userId: req.authUser!.id,
             familyMemberId,
-            `${analysis.risk.verdict === 'HIGH_RISK' ? 'Scam Alert' : 'Bill Caution'}: ${title}`,
-            analysis.explanationEn,
-            auditId,
-            now
-          );
+            category: 'bill',
+            title: `${analysis.risk.verdict === 'HIGH_RISK' ? 'Scam Alert' : 'Bill Caution'}: ${title}`,
+            summary: analysis.explanationEn,
+            sourceType: 'bill_audit',
+            sourceId: audit.id,
+            createdAt: now,
+          });
         }
 
-        const audit = db.prepare('SELECT * FROM bill_audits WHERE id = ?').get(auditId);
         res.status(201).json({ audit, modelsUsed: analysis.modelsUsed });
       } catch (err) {
-        handleSarvamError(err, res);
+        handleSarvamError(req, err, res);
       }
     }
   );
 
   // ==================== LIVING FAMILY MEMORY & CALL-BACK VAULT ====================
-  app.get('/api/memories', requireAuth, (req, res) => {
-    const memories = db
-      .prepare('SELECT * FROM family_memories WHERE user_id = ? ORDER BY completed ASC, id DESC LIMIT 50')
-      .all(req.authUser!.id);
-    res.json({ memories });
+  app.get('/api/memories', requireAuth, async (req, res) => {
+    try {
+      const memories = await store.listMemories(req.authUser!.id);
+      res.json({ memories });
+    } catch (err) {
+      handleSarvamError(req, err, res);
+    }
   });
 
   app.post('/api/memories', requireAuth, createRateLimiter(25), async (req, res) => {
@@ -632,11 +695,7 @@ export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = 
       let memberName = 'Family';
       let relationship = 'Relative';
       if (d.familyMemberId) {
-        const member = db
-          .prepare('SELECT id, name, relationship FROM family_members WHERE id = ? AND user_id = ?')
-          .get(d.familyMemberId, req.authUser!.id) as
-          | { id: number; name: string; relationship: string }
-          | undefined;
+        const member = await store.getFamilyMember(d.familyMemberId, req.authUser!.id);
         if (!member) {
           res.status(404).json({ error: 'Selected family member not found.' });
           return;
@@ -664,78 +723,70 @@ export function createApp(options: { dbPath?: string; sarvam?: SarvamClient } = 
         }
       }
 
-      const now = new Date().toISOString();
-      const info = db
-        .prepare(
-          `INSERT INTO family_memories (
-            user_id, family_member_id, category, title, summary, source_type, reminder_at, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        )
-        .run(
-          req.authUser!.id,
-          d.familyMemberId ?? null,
-          category,
-          title,
-          summary,
-          d.autoSummarize ? 'sarvam_105b' : 'manual',
-          reminderAt,
-          now
-        );
-
-      const memory = db
-        .prepare('SELECT * FROM family_memories WHERE id = ?')
-        .get(Number(info.lastInsertRowid));
+      const memory = await store.createMemory({
+        userId: req.authUser!.id,
+        familyMemberId: d.familyMemberId ?? null,
+        category,
+        title,
+        summary,
+        sourceType: d.autoSummarize ? 'sarvam_105b' : 'manual',
+        reminderAt,
+        createdAt: new Date().toISOString(),
+      });
       res.status(201).json({ memory });
     } catch (err) {
-      handleSarvamError(err, res);
+      handleSarvamError(req, err, res);
     }
   });
 
-  app.patch('/api/memories/:id', requireAuth, (req, res) => {
-    const id = Number(req.params.id);
-    const existing = db
-      .prepare('SELECT * FROM family_memories WHERE id = ? AND user_id = ?')
-      .get(id, req.authUser!.id) as Record<string, any> | undefined;
-    if (!existing) {
-      res.status(404).json({ error: 'Memory not found.' });
-      return;
+  app.patch('/api/memories/:id', requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const existing = await store.getMemory(id, req.authUser!.id);
+      if (!existing) {
+        res.status(404).json({ error: 'Memory not found.' });
+        return;
+      }
+      const parsed = memoryPatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid update.' });
+        return;
+      }
+      const d = parsed.data;
+      const memory = await store.updateMemory(id, req.authUser!.id, {
+        completed: d.completed !== undefined ? (d.completed ? 1 : 0) : existing.completed,
+        reminderAt: d.reminderAt !== undefined ? d.reminderAt : existing.reminder_at,
+        title: d.title ?? existing.title,
+      });
+      res.json({ memory });
+    } catch (err) {
+      handleSarvamError(req, err, res);
     }
-    const parsed = memoryPatchSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(422).json({ error: parsed.error.issues[0]?.message || 'Invalid update.' });
-      return;
-    }
-    const d = parsed.data;
-    db.prepare(
-      'UPDATE family_memories SET completed = ?, reminder_at = ?, title = ? WHERE id = ? AND user_id = ?'
-    ).run(
-      d.completed !== undefined ? (d.completed ? 1 : 0) : existing.completed,
-      d.reminderAt !== undefined ? d.reminderAt : existing.reminder_at,
-      d.title ?? existing.title,
-      id,
-      req.authUser!.id
-    );
-    const memory = db.prepare('SELECT * FROM family_memories WHERE id = ?').get(id);
-    res.json({ memory });
   });
 
-  app.delete('/api/memories/:id', requireAuth, (req, res) => {
-    const id = Number(req.params.id);
-    const info = db
-      .prepare('DELETE FROM family_memories WHERE id = ? AND user_id = ?')
-      .run(id, req.authUser!.id);
-    if (info.changes === 0) {
-      res.status(404).json({ error: 'Memory not found.' });
-      return;
+  app.delete('/api/memories/:id', requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const deleted = await store.deleteMemory(id, req.authUser!.id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Memory not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      handleSarvamError(req, err, res);
     }
-    res.json({ ok: true });
   });
 
   // ==================== STATIC PRODUCTION SPA ====================
   const distDir = path.join(process.cwd(), 'dist');
   if (fs.existsSync(distDir)) {
     app.use(express.static(distDir));
-    app.get(/^(?!\/api\/).*/, (_req, res) => {
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

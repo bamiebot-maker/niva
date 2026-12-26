@@ -13,10 +13,12 @@ export class SarvamUpstreamError extends Error {
   status = 502;
   code = 'SARVAM_UPSTREAM_ERROR';
   upstreamStatus?: number;
-  constructor(message: string, upstreamStatus?: number) {
+  constructor(message: string, upstreamStatus?: number, status = 502, code = 'SARVAM_UPSTREAM_ERROR') {
     super(message);
     this.name = 'SarvamUpstreamError';
     this.upstreamStatus = upstreamStatus;
+    this.status = status;
+    this.code = code;
   }
 }
 
@@ -72,7 +74,28 @@ export function createSarvamClient(cfg: SarvamClientConfig = {}) {
   const ttsModel = cfg.ttsModel ?? process.env.SARVAM_TTS_MODEL ?? 'bulbul:v3';
   const llmModel = cfg.llmModel ?? process.env.SARVAM_LLM_MODEL ?? 'sarvam-105b';
   const prismModel = cfg.prismModel ?? process.env.SARVAM_PRISM_MODEL ?? 'sarvam-prism';
-  const doFetch = cfg.fetchImpl ?? fetch;
+  const rawFetch = cfg.fetchImpl ?? fetch;
+  const timeoutMs = 18_000;
+
+  async function doFetch(url: string, init: RequestInit): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await rawFetch(url, { ...init, signal: controller.signal });
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new SarvamUpstreamError(
+          'Sarvam AI request timed out. Please retry in a moment.',
+          504,
+          504,
+          'SARVAM_TIMEOUT'
+        );
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   function requireApiKey(): string {
     const key = getKey();

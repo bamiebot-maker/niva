@@ -7,7 +7,7 @@ Niva bridges English & Hinglish with **11 Indian languages** using **6 native Sa
 ## Sarvam AI Products Used
 1. **Saaras (`saaras:v3`)** — Automatic speech recognition for code-mixed Indian speech (`/speech-to-text`).
 2. **Mayura (`mayura:v1`)** — Warm, modern-colloquial translation across 11 Indian languages (`/translate`).
-3. **Bulbul (`bulbul:v2`)** — Natural Indian-language text-to-speech playback (`/text-to-speech`).
+3. **Bulbul (`bulbul:v3`)** — Natural Indian-language text-to-speech playback (`/text-to-speech`).
 4. **Sarvam Prism (`sarvam-prism`)** — 44ms System-1 calibrated scam & overcharge probability scoring (`/v2/systemone`).
 5. **Document AI / Vision** — Extracts line items, amounts, and links from uploaded bill/prescription photos.
 6. **Sarvam 105B (`sarvam-105b`)** — Plain-language bill explanations and Family Memory Vault summarization (`/v1/chat/completions`).
@@ -21,7 +21,8 @@ Copy `.env.example` to `.env.local` and configure:
 | `SARVAM_API_BASE_URL` | No | Default: `https://api.sarvam.ai` |
 | `SARVAM_STT_MODEL` | No | Default: `saaras:v3` |
 | `SARVAM_TRANSLATE_MODEL` | No | Default: `mayura:v1` |
-| `SARVAM_TTS_MODEL` | No | Default: `bulbul:v2` |
+| `DATABASE_URL` | Prod | Neon Postgres connection string for serverless persistence (falls back to SQLite locally) |
+| `SARVAM_TTS_MODEL` | No | Default: `bulbul:v3` |
 | `SARVAM_LLM_MODEL` | No | Default: `sarvam-105b` |
 | `SARVAM_PRISM_MODEL` | No | Default: `sarvam-prism` |
 | `PORT` | No | Backend API port (default: `4090`) |
