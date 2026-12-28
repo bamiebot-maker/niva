@@ -1,8 +1,15 @@
 # Niva — Cross-Language Family Call Companion & 44ms Bill/Scam Shield
 
-Built for the **Sarvam AI Year-End Hackathon (Call Family More Track)**.
+> Built for the **Sarvam AI Year-End Hackathon (Call Family More Track)**  
+> **Live Production App:** [https://niva-tau.vercel.app](https://niva-tau.vercel.app)
 
 Niva bridges English & Hinglish with **11 Indian languages** using **6 native Sarvam AI products** — letting families exchange warm mother-tongue voice notes, audit confusing hospital bills or scam SMS in 44ms with spoken warnings, and preserve shared family memories.
+
+## Key Features
+- **Voice Bridge:** Speak or type in English/Hinglish → translated into 11 Indian languages with warm colloquial phrasing + natural spoken playback and 1-tap WhatsApp sharing.
+- **44ms Bill & Scam Shield:** Snap a photo of a hospital bill or paste a suspicious SMS for instant scam/overcharge scoring, plain-language explanation, and spoken alerts.
+- **Family Memory Vault:** Automatically logs translated family notes and bill checks in a shared timeline backed by Neon Postgres.
+- **Installable Mobile PWA & Guided Onboarding:** Install directly to Android/iOS home screen, with a full-page 3-slide first-time welcome intro and a 5-step interactive post-login tour.
 
 ## Sarvam AI Products Used
 1. **Saaras (`saaras:v3`)** — Automatic speech recognition for code-mixed Indian speech (`/speech-to-text`).
